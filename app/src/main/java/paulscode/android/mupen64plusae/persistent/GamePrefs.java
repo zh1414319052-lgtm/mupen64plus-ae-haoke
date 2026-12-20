@@ -107,6 +107,9 @@ public class GamePrefs
     /** The touchscreen profile. */
     public final Profile touchscreenProfile;
 
+    /** Optional dedicated touchscreen profile for portrait orientation (null = follow main profile). */
+    public final Profile touchscreenProfilePortrait;
+
     public static final int NUM_CONTROLLERS = 4;
 
     /** The input profiles for all player. */
@@ -410,6 +413,7 @@ public class GamePrefs
         if(globalPrefs.isBigScreenMode)
         {
             touchscreenProfile =  null;
+            touchscreenProfilePortrait = null;
         }
         else
         {
@@ -421,6 +425,21 @@ public class GamePrefs
                 touchscreenProfile = loadProfile( mPreferences, TOUCHSCREEN_PROFILE,
                         globalPrefs.getTouchscreenProfileDefault(), GlobalPrefs.DEFAULT_TOUCHSCREEN_PROFILE_DEFAULT,
                         globalPrefs.GetTouchscreenProfilesConfig(), appData.GetTouchscreenProfilesConfig() );
+            }
+
+            String portraitName = globalPrefs.getTouchscreenProfilePortrait();
+            if (!TextUtils.isEmpty(portraitName)) {
+                ConfigFile customTs = globalPrefs.GetTouchscreenProfilesConfig();
+                ConfigFile builtinTs = appData.GetTouchscreenProfilesConfig();
+                if (customTs.keySet().contains(portraitName)) {
+                    touchscreenProfilePortrait = new Profile(false, customTs.get(portraitName));
+                } else if (builtinTs.keySet().contains(portraitName)) {
+                    touchscreenProfilePortrait = new Profile(true, builtinTs.get(portraitName));
+                } else {
+                    touchscreenProfilePortrait = null;
+                }
+            } else {
+                touchscreenProfilePortrait = null;
             }
         }
 
@@ -738,6 +757,11 @@ public class GamePrefs
     public String getSlotSaveDir()
     {
         return slotSaveDir;
+    }
+
+    public boolean isFlatGameDataPath()
+    {
+        return mGlobalPrefs != null && mGlobalPrefs.useFlatGameDataPath;
     }
 
     public void useAlternateGameDataDir()

@@ -40,6 +40,7 @@ import java.util.List;
 import paulscode.android.mupen64plusae.compat.AppCompatPreferenceActivity.OnPreferenceDialogListener;
 import paulscode.android.mupen64plusae.persistent.AppData;
 import paulscode.android.mupen64plusae.persistent.ConfigFile;
+import paulscode.android.mupen64plusae.profile.BuiltinProfileLocalization;
 import paulscode.android.mupen64plusae.profile.Profile;
 
 @SuppressWarnings({"unused", "RedundantSuppression"})
@@ -142,10 +143,12 @@ public class ProfilePreference extends ListPreference implements OnPreferenceDia
 
             //Label it as default
             if (defaultProfile != null) {
-                String defaultProfileComment = defaultProfile.getName();
+                String defaultProfileName = BuiltinProfileLocalization.getDisplayName(getContext(), defaultProfile);
+                String localizedComment = BuiltinProfileLocalization.getDisplayComment(getContext(), defaultProfile);
+                String defaultProfileComment = defaultProfileName;
 
-                if (defaultProfile.getComment() != null) {
-                    defaultProfileComment += ": " + defaultProfile.getComment();
+                if (!TextUtils.isEmpty(localizedComment)) {
+                    defaultProfileComment += ": " + localizedComment;
                 }
                 defaultProfile.setComment(defaultProfileComment);
                 defaultProfile.setName(defaultProfileTitle.toString());
@@ -172,9 +175,16 @@ public class ProfilePreference extends ListPreference implements OnPreferenceDia
         for( int i = 0; i < profiles.size(); i++ )
         {
             Profile profile = profiles.get( i );
-            String entryHtml = profile.name;
-            if( !TextUtils.isEmpty( profile.comment ) )
-                entryHtml += "<br><small>" + profile.comment + "</small>";
+            boolean isGlobalDefaultEntry = allowDefaultProfile && i == 0 && defaultProfile != null;
+            String displayName = isGlobalDefaultEntry
+                    ? profile.name
+                    : BuiltinProfileLocalization.getDisplayName(getContext(), profile);
+            String displayComment = isGlobalDefaultEntry
+                    ? profile.comment
+                    : BuiltinProfileLocalization.getDisplayComment(getContext(), profile);
+            String entryHtml = TextUtils.htmlEncode(displayName);
+            if( !TextUtils.isEmpty( displayComment ) )
+                entryHtml += "<br><small>" + TextUtils.htmlEncode(displayComment) + "</small>";
             entries[i + offset] = AppData.fromHtml( entryHtml );
             values[i + offset] = profile.name;
         }

@@ -20,6 +20,8 @@
  */
 package paulscode.android.mupen64plusae.jni;
 
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -75,6 +77,11 @@ import paulscode.android.mupen64plusae.util.RomHeader;
 
 @SuppressWarnings({"unused", "RedundantSuppression"})
 public class CoreService extends Service implements CoreInterface.OnFpsChangedListener, RaphnetControllerHandler.DeviceReadyListener {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
+
 
     interface CoreServiceListener
     {

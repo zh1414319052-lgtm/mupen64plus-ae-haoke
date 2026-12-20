@@ -20,6 +20,8 @@
  */
 package paulscode.android.mupen64plusae.task;
 
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
@@ -59,6 +61,11 @@ import paulscode.android.mupen64plusae.util.FileUtil;
  * completes, it will reschedule itself to listen for the next change to the channel.
  */
 public class SyncProgramsJobService extends JobService implements GalleryRefreshTask.GalleryRefreshFinishedListener {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
+
 
     private static final String TAG = "SyncProgramsJobService";
 

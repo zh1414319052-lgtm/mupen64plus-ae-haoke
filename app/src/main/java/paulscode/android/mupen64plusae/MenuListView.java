@@ -24,12 +24,15 @@ import android.app.Activity;
 import android.content.Context;
 
 import androidx.appcompat.view.menu.MenuBuilder;
+import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 
+import android.content.res.ColorStateList;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.SparseArray;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -204,7 +207,12 @@ public class MenuListView extends ExpandableListView
                 ImageView indicator = view.findViewById( R.id.indicator );
                 
                 text1.setText( item.getTitle() );
-                TextViewCompat.setTextAppearance(text1, R.style.Theme_Mupen64plusaeTheme);
+                int primaryColor = resolveAttrColor(mListView.getContext(), R.attr.haokeDrawerTextColor, R.color.haoke_text_primary);
+                int secondaryColor = resolveAttrColor(mListView.getContext(), R.attr.haokeDrawerSecondaryTextColor, R.color.haoke_text_secondary);
+                int iconTint = resolveAttrColor(mListView.getContext(), R.attr.haokeDrawerIconTint, R.color.haoke_text_primary);
+                text1.setTextColor(primaryColor);
+                text1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.0f);
+                text2.setTextColor(secondaryColor);
 
                 if(item.getTitleCondensed().equals(item.getTitle()))
                 {
@@ -212,11 +220,13 @@ public class MenuListView extends ExpandableListView
                 }
                 else
                 {
+                    text2.setVisibility( View.VISIBLE );
                     text2.setText( item.getTitleCondensed() );
                 }
 
                 try {
                     icon.setImageDrawable( item.getIcon() );
+                    ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(iconTint));
                 } catch (android.content.res.Resources.NotFoundException e) {
                     Log.i("MenuListView", "Item does not have an icon");
                 }
@@ -234,6 +244,7 @@ public class MenuListView extends ExpandableListView
                     indicator.setImageResource( R.drawable.ic_check );
                 else
                     indicator.setImageResource( R.drawable.ic_box );
+                ImageViewCompat.setImageTintList(indicator, ColorStateList.valueOf(secondaryColor));
 
                 mMenuViews.put(item.getItemId(), view);
             }
@@ -292,6 +303,12 @@ public class MenuListView extends ExpandableListView
                 ImageView indicator = view.findViewById( R.id.indicator );
                 
                 text1.setText( item.getTitle() );
+                int primaryColor = resolveAttrColor(mListView.getContext(), R.attr.haokeDrawerTextColor, R.color.haoke_text_primary);
+                int secondaryColor = resolveAttrColor(mListView.getContext(), R.attr.haokeDrawerSecondaryTextColor, R.color.haoke_text_secondary);
+                int iconTint = resolveAttrColor(mListView.getContext(), R.attr.haokeDrawerIconTint, R.color.haoke_text_primary);
+                text1.setTextColor(primaryColor);
+                text1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.0f);
+                text2.setTextColor(secondaryColor);
 
                 if(item.getTitleCondensed().equals(item.getTitle()))
                 {
@@ -299,11 +316,12 @@ public class MenuListView extends ExpandableListView
                 }
                 else
                 {
+                    text2.setVisibility( View.VISIBLE );
                     text2.setText( item.getTitleCondensed() );
                 }
 
                 icon.setImageDrawable( item.getIcon() );
-                TextViewCompat.setTextAppearance(text1, R.style.Theme_Mupen64plusaeTheme);
+                ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(iconTint));
 
                 if( item.getSubMenu() == null )
                     indicator.setImageResource( 0x0 );
@@ -313,6 +331,7 @@ public class MenuListView extends ExpandableListView
                 else {
                     indicator.setImageResource(R.drawable.ic_arrow_d);
                 }
+                ImageViewCompat.setImageTintList(indicator, ColorStateList.valueOf(secondaryColor));
 
                 if (isExpanded) {
                     mMenuViewsExpanded.put(item.getItemId(), view);
@@ -333,6 +352,17 @@ public class MenuListView extends ExpandableListView
         View getViewFromMenuId(int menuId)
         {
             return mMenuViews.get(menuId);
+        }
+
+        private static int resolveAttrColor(Context context, int attrRes, int fallbackColorRes) {
+            TypedValue tv = new TypedValue();
+            if (context.getTheme().resolveAttribute(attrRes, tv, true)) {
+                if (tv.resourceId != 0) {
+                    return context.getColor(tv.resourceId);
+                }
+                return tv.data;
+            }
+            return context.getColor(fallbackColorRes);
         }
     }
 

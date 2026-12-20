@@ -44,9 +44,14 @@ import androidx.preference.PreferenceScreen;
 import paulscode.android.mupen64plusae.compat.AppCompatPreferenceFragment.OnDisplayDialogListener;
 import paulscode.android.mupen64plusae.compat.AppCompatPreferenceFragment.OnFragmentCreationListener;
 import paulscode.android.mupen64plusae.util.DisplayWrapper;
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 
 public abstract class AppCompatPreferenceActivity extends AppCompatActivity implements OnDisplayDialogListener, OnPreferenceStartScreenCallback, OnFragmentCreationListener
 {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
     public interface OnPreferenceDialogListener
     {
         /**
@@ -167,8 +172,7 @@ public abstract class AppCompatPreferenceActivity extends AppCompatActivity impl
     protected abstract int getSharedPrefsId();
     
     public void resetPreferences()
-    {        
-        getSupportFragmentManager().beginTransaction().remove(mPrefFrag);
+    {
         mPrefFrag = AppCompatPreferenceFragment.newInstance(mSharedPrefsName, mPreferencesResId, null);
         getSupportFragmentManager().beginTransaction().replace(android.R.id.content, mPrefFrag, STATE_PREFERENCE_FRAGMENT).commit();
     }

@@ -189,14 +189,7 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -297,9 +290,10 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
             int stringId = profile.isBuiltin
                     ? R.string.popup_titleBuiltin
                     : R.string.popup_titleCustom;
-            
+
+            String displayName = BuiltinProfileLocalization.getDisplayName(this, profile);
             MenuDialogFragment menuDialogFragment = MenuDialogFragment.newInstance(0,
-                getString( stringId, profile.name ), resId);
+                getString( stringId, displayName ), resId);
 
             try {
                 FragmentManager fm = getSupportFragmentManager();
@@ -333,7 +327,8 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
         if (mSelectedOperation == R.id.menuItem_editCustomProfile) {
             editProfile(profile);
         } else if (mSelectedOperation == R.id.menuItem_copyCustomProfile || mSelectedOperation == R.id.menuItem_copyBuiltinProfile) {
-            promptNameComment(R.string.listItem_copy, profile.name, profile.comment, false);
+            String initialComment = BuiltinProfileLocalization.getDisplayComment(this, profile);
+            promptNameComment(R.string.listItem_copy, profile.name, initialComment, false);
         } else if (mSelectedOperation == R.id.menuItem_renameCustomProfile) {
             promptNameComment(R.string.listItem_rename, profile.name, profile.comment, true);
         } else if (mSelectedOperation == R.id.menuItem_deleteCustomProfile) {
@@ -378,11 +373,24 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
     private void renameProfile(String name, String comment)
     {
         Profile profile = (Profile) getListView().getItemAtPosition(mListViewPosition);
+        if (profile == null) {
+            return;
+        }
+        boolean wasDefault = profile.name.equals(getDefaultProfile());
+        boolean wasSecondaryDefault = profile.name.equals(getSecondaryDefaultProfile());
 
         mConfigCustom.remove(profile.name);
         Profile newProfile = profile.copy(name, comment);
-        newProfile.writeTo(mConfigCustom);
-        mConfigCustom.save();
+        if (newProfile != null) {
+            newProfile.writeTo(mConfigCustom);
+            mConfigCustom.save();
+            if (wasDefault) {
+                putDefaultProfile(name);
+            }
+            if (wasSecondaryDefault) {
+                putSecondaryDefaultProfile(name);
+            }
+        }
         refreshList();
     }
     
@@ -543,8 +551,8 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
                 TextView text2 = view.findViewById( R.id.text2 );
                 ImageView icon = view.findViewById( R.id.icon );
                 
-                text1.setText( item.name );
-                text2.setText( item.comment );
+                text1.setText( BuiltinProfileLocalization.getDisplayName(context, item) );
+                text2.setText( BuiltinProfileLocalization.getDisplayComment(context, item) );
                 if (item.name.equals(getDefaultProfile()))
                     icon.setImageResource( R.drawable.ic_sliders3 );
                 else if( item.name.equals( getSecondaryDefaultProfile() ) )

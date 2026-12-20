@@ -22,6 +22,8 @@ package paulscode.android.mupen64plusae.game;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -42,11 +44,64 @@ public class GameOverlay extends View implements TouchController.OnStateChangedL
     private int mHatRefreshCount = 0;
     private double mCurrentAlpha = 1.0;
     private boolean mHiding = false;
+    private boolean mForceHidden = false;
+    private boolean mEditorGridEnabled = false;
+    private final Paint mGridPaint = new Paint();
+    private final Paint mCenterGuidePaint = new Paint();
     
     public GameOverlay(Context context, AttributeSet attribs )
     {
         super( context, attribs );
         requestFocus();
+        float dp = context.getResources().getDisplayMetrics().density;
+        mGridPaint.setColor(0x3894A3B8);
+        mGridPaint.setStrokeWidth(Math.max(1f, dp * 0.75f));
+        mGridPaint.setStyle(Paint.Style.STROKE);
+
+        mCenterGuidePaint.setColor(0x9938BDF8);
+        mCenterGuidePaint.setStrokeWidth(Math.max(1.5f, dp * 1.25f));
+        mCenterGuidePaint.setStyle(Paint.Style.STROKE);
+        mCenterGuidePaint.setPathEffect(new DashPathEffect(new float[] { 8f * dp, 6f * dp }, 0f));
+    }
+
+    public void setEditorGridEnabled(boolean enabled) {
+        if (mEditorGridEnabled != enabled) {
+            mEditorGridEnabled = enabled;
+            postInvalidate();
+        }
+    }
+
+    public boolean isEditorGridEnabled() {
+        return mEditorGridEnabled;
+    }
+
+    public void setForceHidden(boolean hidden) {
+        if (mForceHidden != hidden) {
+            mForceHidden = hidden;
+            if (hidden) {
+                mHandler.removeCallbacks(mShowTouchscreen);
+                mHandler.removeCallbacks(mHideTouchscreen);
+                mHiding = true;
+                mCurrentAlpha = 0.0;
+                if (mTouchMap != null) {
+                    mTouchMap.setTouchControllerAlpha(0.0);
+                    mTouchMap.hideTouchController();
+                }
+            } else {
+                mHandler.removeCallbacks(mHideTouchscreen);
+                mHiding = false;
+                mCurrentAlpha = 1.0;
+                if (mTouchMap != null) {
+                    mTouchMap.setTouchControllerAlpha(1.0);
+                    mTouchMap.showTouchController();
+                }
+            }
+            postInvalidate();
+        }
+    }
+
+    public boolean isForceHidden() {
+        return mForceHidden;
     }
     
     public void initialize(VisibleTouchMap touchMap, boolean drawingEnabled,
@@ -101,7 +156,26 @@ public class GameOverlay extends View implements TouchController.OnStateChangedL
     @Override
     protected void onDraw( Canvas canvas )
     {
-        if( mTouchMap == null || canvas == null )
+        if( canvas == null )
+            return;
+
+        if (mEditorGridEnabled) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w > 0 && h > 0) {
+                for (int i = 1; i < 10; i++) {
+                    if (i == 5) continue;
+                    float x = (w * i) / 10f;
+                    float y = (h * i) / 10f;
+                    canvas.drawLine(x, 0, x, h, mGridPaint);
+                    canvas.drawLine(0, y, w, y, mGridPaint);
+                }
+                canvas.drawLine(w * 0.5f, 0, w * 0.5f, h, mCenterGuidePaint);
+                canvas.drawLine(0, h * 0.5f, w, h * 0.5f, mCenterGuidePaint);
+            }
+        }
+
+        if( mTouchMap == null || mForceHidden )
             return;
         
         if( mDrawingEnabled )
@@ -147,6 +221,9 @@ public class GameOverlay extends View implements TouchController.OnStateChangedL
 
     @Override
     public void onTouchControlsShow() {
+        if (mForceHidden) {
+            return;
+        }
 
         if(mHiding) {
             mHandler.removeCallbacks(mHideTouchscreen);

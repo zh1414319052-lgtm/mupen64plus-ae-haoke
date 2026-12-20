@@ -20,6 +20,8 @@
  */
 package paulscode.android.mupen64plusae.task;
 
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -88,6 +90,11 @@ import paulscode.android.mupen64plusae.util.SevenZInputStream;
 
 public class CacheRomInfoService extends Service
 {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
+
     private Uri mSearchUri = null;
     private String mDatabasePath;
     private String mConfigPath;

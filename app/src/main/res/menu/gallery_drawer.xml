@@ -109,11 +109,20 @@
         android:title="@string/menuItem_about">
         <menu>
             <item
+                android:id="@+id/menuItem_checkHaokeUpdate"
+                android:title="@string/menuItem_checkHaokeUpdate"/>
+            <item
+                android:id="@+id/menuItem_openSourceLicense"
+                android:title="@string/menuItem_openSourceLicense"/>
+            <item
                 android:id="@+id/menuItem_appVersion"
                 android:title="@string/menuItem_appVersion"/>
             <item
                 android:id="@+id/menuItem_credits"
                 android:title="@string/menuItem_credits"/>
+            <item
+                android:id="@+id/menuItem_haokeTools"
+                android:title="@string/menuItem_haokeTools"/>
         </menu>
     </item>
     <item

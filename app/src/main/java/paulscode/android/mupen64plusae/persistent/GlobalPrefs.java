@@ -206,6 +206,15 @@ public class GlobalPrefs
     /** Enable touchscreen auto-hide */
     public final boolean touchscreenAutoHideEnabled;
 
+    /** Auto-hide touchscreen controls when a physical gamepad is connected/active */
+    public final boolean touchscreenAutoHideOnGamepad;
+
+    /** Enable floating Turbo & Combo macro controls in GameActivity */
+    public final boolean touchscreenTurboComboEnabled;
+
+    /** Combo button preset: ab, za, zr, lr */
+    public final String touchscreenComboPreset;
+
     /** How long before auto hiding touchscreen buttons */
     public final int touchscreenAutoHideSeconds;
 
@@ -235,6 +244,9 @@ public class GlobalPrefs
 
     /** True if the full ROM rip info should be shown. */
     public final boolean isFullNameShown;
+
+    /** True if classic N64 Chinese titles should be shown in Chinese UI. */
+    public final boolean showChineseRomTitles;
 
     /** Factor applied to the cover art scale */
     public final float coverArtScale;
@@ -274,6 +286,12 @@ public class GlobalPrefs
 
     /** True if immersive mode should be used (KitKat only). */
     public final boolean isImmersiveModeEnabled;
+
+    /** True if the compact in-game floating quick HUD bar should be shown. */
+    public final boolean showInGameQuickHud;
+
+    /** Retro 4:3 bezel overlay style: none, classic_dark, retro_n64, crt_cabinet. */
+    public final String retroBezelStyle;
 
     /** True if framelimiter is used. */
     public final boolean isFramelimiterEnabled;
@@ -408,6 +426,7 @@ public class GlobalPrefs
     static final String KEY_EMULATION_PROFILE_DEFAULT = "emulationProfileDefault";
     static final String KEY_TOUCHSCREEN_PROFILE_DEFAULT = "touchscreenProfileDefault";
     static final String KEY_TOUCHSCREEN_DPAD_PROFILE_DEFAULT = "touchscreenProfileDpadDefault";
+    public static final String KEY_TOUCHSCREEN_PROFILE_PORTRAIT = "touchscreenProfilePortrait";
     public static final String KEY_LOCALE_OVERRIDE = "localeOverride";
     public static final String KEY_TOUCHSCREEN_SKIN_CUSTOM_PATH = "touchscreenCustomSkin";
     public static final String KEY_SHADER_PASS = "shaderPass";
@@ -497,6 +516,7 @@ public class GlobalPrefs
         isRecentShown = mPreferences.getBoolean( "showRecentlyPlayed", true );
         sortByRomName = mPreferences.getString( "sortingMethod", "romName" ).equals("romName");
         isFullNameShown = mPreferences.getBoolean( "showFullNames", true );
+        showChineseRomTitles = mPreferences.getBoolean( "showChineseRomTitles", true );
         coverArtScale = ( mPreferences.getInt( "libraryArtScale", 100 ) ) / 100.0f;
         fillAllowedCountryCodes();
 
@@ -506,6 +526,9 @@ public class GlobalPrefs
         touchscreenTransparency = ( 255 * mPreferences.getInt( "touchscreenTransparencyV2", 60 ) ) / 100;
         touchscreenAutoHold = getSafeInt( mPreferences, "touchscreenAutoHoldV2", 0 );
         touchscreenAutoHideEnabled = mPreferences.getBoolean( "touchscreenAutoHideEnabled", true );
+        touchscreenAutoHideOnGamepad = mPreferences.getBoolean( "touchscreenAutoHideOnGamepad", true );
+        touchscreenTurboComboEnabled = mPreferences.getBoolean( "touchscreenTurboComboEnabled", false );
+        touchscreenComboPreset = mPreferences.getString( "touchscreenComboPreset", "ab" );
         touchscreenAutoHideSeconds = mPreferences.getInt( "touchscreenAutoHideSeconds", 5 );
         isTouchscreenAnimated = mPreferences.getBoolean( "touchscreenAnimated_v2", true );
         isTouchscreenAnalogRelative = mPreferences.getBoolean( "touchscreenAnalogRelative_global", false );
@@ -562,6 +585,8 @@ public class GlobalPrefs
 
         displayScaling = DisplayScaling.getScaling(mPreferences.getString( "displayScaling", "original" ));
         isImmersiveModeEnabled = mPreferences.getBoolean( "displayImmersiveMode_v2", true );
+        showInGameQuickHud = mPreferences.getBoolean( "showInGameQuickHud", true );
+        retroBezelStyle = mPreferences.getString( "retroBezelStyle", "none" );
         displayOrientation = getSafeInt( mPreferences, "displayOrientation", 0 );
         final int transparencyPercent = mPreferences.getInt( "displayActionBarTransparency", 80 );
         displayActionBarTransparency = ( 255 * transparencyPercent ) / 100;
@@ -905,6 +930,16 @@ public class GlobalPrefs
     public String getTouchscreenDpadProfileDefault()
     {
         return getString( KEY_TOUCHSCREEN_DPAD_PROFILE_DEFAULT, DEFAULT_TOUCHSCREEN_DPAD_PROFILE_DEFAULT );
+    }
+
+    public String getTouchscreenProfilePortrait()
+    {
+        return getString( KEY_TOUCHSCREEN_PROFILE_PORTRAIT, "" );
+    }
+
+    public void putTouchscreenProfilePortrait( String value )
+    {
+        putString( KEY_TOUCHSCREEN_PROFILE_PORTRAIT, value != null ? value : "" );
     }
 
     String getControllerProfileDefault( int player )

@@ -49,14 +49,7 @@ public class InputPrefsActivity extends AppCompatPreferenceActivity implements O
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override

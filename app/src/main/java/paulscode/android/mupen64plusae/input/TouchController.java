@@ -146,6 +146,12 @@ public class TouchController extends AbstractController implements OnTouchListen
 
     /** The user sensor input provider. */
     private SensorController mSensorController;
+
+    /** Logical touch/macro button state before Turbo pulsing. */
+    private final boolean[] mRawButtons = new boolean[NUM_N64_BUTTONS];
+    private final boolean[] mComboButtons = new boolean[NUM_N64_BUTTONS];
+    private boolean mTurboEnabled = false;
+    private boolean mTurboPulseHigh = true;
     
     /**
      * Instantiates a new touch controller.
@@ -288,6 +294,9 @@ public class TouchController extends AbstractController implements OnTouchListen
                 analogMoved = true;
         }
         
+        // Sync effective buttons with turbo & combo overlays before notifying core
+        syncEffectiveButtons();
+
         // Call the super method to send the input to the core
         notifyChanged(false);
 
@@ -500,11 +509,10 @@ public class TouchController extends AbstractController implements OnTouchListen
      */
     private void setTouchState( int index, boolean touched )
     {
-        // Set the button state
+        // Set the logical touch button state
         if( index < AbstractController.NUM_N64_BUTTONS )
         {
-            // A single button was pressed
-            mState.buttons[index] = touched;
+            mRawButtons[index] = touched;
         }
         else
         {
@@ -512,24 +520,93 @@ public class TouchController extends AbstractController implements OnTouchListen
             switch( index )
             {
                 case TouchMap.DPD_RU:
-                    mState.buttons[DPD_R] = touched;
-                    mState.buttons[DPD_U] = touched;
+                    mRawButtons[DPD_R] = touched;
+                    mRawButtons[DPD_U] = touched;
                     break;
                 case TouchMap.DPD_RD:
-                    mState.buttons[DPD_R] = touched;
-                    mState.buttons[DPD_D] = touched;
+                    mRawButtons[DPD_R] = touched;
+                    mRawButtons[DPD_D] = touched;
                     break;
                 case TouchMap.DPD_LD:
-                    mState.buttons[DPD_L] = touched;
-                    mState.buttons[DPD_D] = touched;
+                    mRawButtons[DPD_L] = touched;
+                    mRawButtons[DPD_D] = touched;
                     break;
                 case TouchMap.DPD_LU:
-                    mState.buttons[DPD_L] = touched;
-                    mState.buttons[DPD_U] = touched;
+                    mRawButtons[DPD_L] = touched;
+                    mRawButtons[DPD_U] = touched;
                     break;
                 default:
                     break;
             }
+        }
+        syncEffectiveButtons();
+    }
+
+    private static boolean isTurboTargetButton(int idx) {
+        return idx == BTN_A || idx == BTN_B || idx == BTN_Z || idx == BTN_L || idx == BTN_R;
+    }
+
+    private void syncEffectiveButtons() {
+        for (int i = 0; i < NUM_N64_BUTTONS; i++) {
+            boolean held = mRawButtons[i] || mComboButtons[i];
+            if (held && mTurboEnabled && isTurboTargetButton(i)) {
+                mState.buttons[i] = mTurboPulseHigh;
+            } else {
+                mState.buttons[i] = held;
+            }
+        }
+    }
+
+    public void setTurboEnabled(boolean enabled) {
+        mTurboEnabled = enabled;
+        mTurboPulseHigh = true;
+        syncEffectiveButtons();
+        notifyChanged(false);
+    }
+
+    public boolean isTurboEnabled() {
+        return mTurboEnabled;
+    }
+
+    public void onTurboTick(boolean pulseHigh) {
+        if (!mTurboEnabled) {
+            return;
+        }
+        mTurboPulseHigh = pulseHigh;
+        boolean anyTurboHeld = mRawButtons[BTN_A] || mRawButtons[BTN_B] || mRawButtons[BTN_Z]
+                || mRawButtons[BTN_L] || mRawButtons[BTN_R]
+                || mComboButtons[BTN_A] || mComboButtons[BTN_B] || mComboButtons[BTN_Z]
+                || mComboButtons[BTN_L] || mComboButtons[BTN_R];
+        if (anyTurboHeld) {
+            syncEffectiveButtons();
+            notifyChanged(false);
+        }
+    }
+
+    public void setComboButtons(int[] buttonIndices, boolean pressed) {
+        if (buttonIndices == null) {
+            return;
+        }
+        for (int idx : buttonIndices) {
+            if (idx >= 0 && idx < NUM_N64_BUTTONS) {
+                mComboButtons[idx] = pressed;
+            }
+        }
+        syncEffectiveButtons();
+        notifyChanged(false);
+    }
+
+    public void clearComboButtons() {
+        boolean changed = false;
+        for (int i = 0; i < NUM_N64_BUTTONS; i++) {
+            if (mComboButtons[i]) {
+                mComboButtons[i] = false;
+                changed = true;
+            }
+        }
+        if (changed) {
+            syncEffectiveButtons();
+            notifyChanged(false);
         }
     }
     

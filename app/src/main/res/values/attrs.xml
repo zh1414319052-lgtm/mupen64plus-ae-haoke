@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <attr name="haokeDrawerBackground" format="color" />
+    <attr name="haokeDrawerTextColor" format="color" />
+    <attr name="haokeDrawerSecondaryTextColor" format="color" />
+    <attr name="haokeDrawerIconTint" format="color" />
+    <attr name="haokeIsDarkSurface" format="boolean" />
+
     <declare-styleable name="SeekBarPreference">
         <attr name="minimumValue" format="integer" />
         <attr name="maximumValue" format="integer" />

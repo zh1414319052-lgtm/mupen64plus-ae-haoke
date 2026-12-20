@@ -20,14 +20,21 @@
  */
 package paulscode.android.mupen64plusae.compat;
 
+import android.content.Context;
 import androidx.appcompat.app.AppCompatActivity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ListAdapter;
 import android.widget.ListView;
 
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
+
 public abstract class AppCompatListActivity extends AppCompatActivity
 {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
     
     /**
      * List view

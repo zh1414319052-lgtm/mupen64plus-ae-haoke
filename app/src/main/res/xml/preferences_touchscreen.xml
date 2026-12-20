@@ -108,4 +108,31 @@
         mupen64:stepSize="1"
         mupen64:units="sec" />
 
+    <paulscode.android.mupen64plusae.preference.ProfilePreference
+        android:key="touchscreenProfilePortrait"
+        android:summary="@string/touchscreenProfilePortrait_summary"
+        android:title="@string/touchscreenProfilePortrait_title"
+        mupen64:allowDisable="true"
+        mupen64:managerAction=".profile.ManageTouchscreenProfilesActivity" />
+
+    <androidx.preference.CheckBoxPreference
+        android:defaultValue="true"
+        android:key="touchscreenAutoHideOnGamepad"
+        android:summary="@string/touchscreenAutoHideOnGamepad_summary"
+        android:title="@string/touchscreenAutoHideOnGamepad_title" />
+
+    <androidx.preference.CheckBoxPreference
+        android:defaultValue="false"
+        android:key="touchscreenTurboComboEnabled"
+        android:summary="@string/touchscreenTurboCombo_summary"
+        android:title="@string/touchscreenTurboCombo_title" />
+
+    <paulscode.android.mupen64plusae.preference.CompatListPreference
+        android:defaultValue="@string/touchscreenComboPreset_default"
+        android:entries="@array/touchscreenComboPreset_entries"
+        android:entryValues="@array/touchscreenComboPreset_values"
+        android:key="touchscreenComboPreset"
+        android:summary="@string/selectedValue"
+        android:title="@string/touchscreenComboPreset_title" />
+
 </androidx.preference.PreferenceScreen>

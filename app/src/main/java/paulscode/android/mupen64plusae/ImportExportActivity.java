@@ -21,6 +21,7 @@
 package paulscode.android.mupen64plusae;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -29,18 +30,23 @@ import android.text.TextUtils;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceManager;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import paulscode.android.mupen64plusae.compat.AppCompatPreferenceActivity;
 import paulscode.android.mupen64plusae.persistent.AppData;
 import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 import paulscode.android.mupen64plusae.preference.PrefUtil;
 import paulscode.android.mupen64plusae.util.FileUtil;
+import paulscode.android.mupen64plusae.util.FullBackupManager;
 import paulscode.android.mupen64plusae.util.LegacyFilePicker;
 import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import paulscode.android.mupen64plusae.util.Notifier;
@@ -48,6 +54,8 @@ import paulscode.android.mupen64plusae.util.Notifier;
 public class ImportExportActivity extends AppCompatPreferenceActivity implements Preference.OnPreferenceClickListener
 {
     // These constants must match the keys used in res/xml/preferences.xml
+    private static final String ACTION_FULL_BACKUP_ZIP = "actionFullBackupZip";
+    private static final String ACTION_FULL_RESTORE_ZIP = "actionFullRestoreZip";
     private static final String ACTION_EXPORT_GAME_DATA = "actionExportGameData";
     private static final String ACTION_EXPORT_CHEATS_AND_PROFILES = "actionExportCheatsAndProfiles";
     private static final String ACTION_EXPORT_EXTRACTED_TEXTURES = "actionExportExtractedTextures";
@@ -62,6 +70,25 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
     // App data and user preferences
     private AppData mAppData = null;
     private GlobalPrefs mGlobalPrefs = null;
+    private AlertDialog mBackupProgressDialog = null;
+
+    ActivityResultLauncher<Intent> mLaunchFullBackupZipPicker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                Intent data = result.getData();
+                if (result.getResultCode() == Activity.RESULT_OK && data != null && data.getData() != null) {
+                    runFullBackupExport(data.getData());
+                }
+            });
+
+    ActivityResultLauncher<Intent> mLaunchFullRestoreZipPicker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                Intent data = result.getData();
+                if (result.getResultCode() == Activity.RESULT_OK && data != null && data.getData() != null) {
+                    promptRestoreModeAndRun(data.getData());
+                }
+            });
 
     ActivityResultLauncher<Intent> mLaunchExportGameDataFilePicker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -101,7 +128,7 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
                     Uri fileUri = getUri(data);
                     DocumentFile sourceLocation = FileUtil.getDocumentFileTree(getApplicationContext(), fileUri);
                     File destination = new File(mAppData.gameDataDir);
-                    if (sourceLocation.getName() != null && sourceLocation.getName().equals(destination.getName())) {
+                    if (sourceLocation != null && sourceLocation.getName() != null && sourceLocation.getName().equals(destination.getName())) {
                         mCopyFromSdFragment.copyFromSd(fileUri, new File(mAppData.gameDataDir));
                     } else {
                         Notifier.showToast( this, R.string.importExportActivity_invalidGameDataFolder );
@@ -117,7 +144,7 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
                     Uri fileUri = getUri(data);
                     DocumentFile sourceLocation = FileUtil.getDocumentFileTree(getApplicationContext(), fileUri);
                     File destination = new File(mGlobalPrefs.profilesDir);
-                    if (sourceLocation.getName() != null && sourceLocation.getName().equals(destination.getName())) {
+                    if (sourceLocation != null && sourceLocation.getName() != null && sourceLocation.getName().equals(destination.getName())) {
                         mCopyFromSdFragment.copyFromSd(fileUri, new File(mGlobalPrefs.profilesDir));
                     } else {
                         Notifier.showToast( this, R.string.importExportActivity_invalidProfilesFolder );
@@ -127,14 +154,7 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -195,6 +215,8 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
     @Override
     protected void OnPreferenceScreenChange(String key)
     {
+        PrefUtil.setOnPreferenceClickListener(this, ACTION_FULL_BACKUP_ZIP, this);
+        PrefUtil.setOnPreferenceClickListener(this, ACTION_FULL_RESTORE_ZIP, this);
         PrefUtil.setOnPreferenceClickListener(this, ACTION_EXPORT_GAME_DATA, this);
         PrefUtil.setOnPreferenceClickListener(this, ACTION_EXPORT_CHEATS_AND_PROFILES, this);
         PrefUtil.setOnPreferenceClickListener(this, ACTION_EXPORT_EXTRACTED_TEXTURES, this);
@@ -210,6 +232,12 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
         final String key = preference.getKey();
 
         switch (key) {
+            case ACTION_FULL_BACKUP_ZIP:
+                startFullBackupZipCreator();
+                break;
+            case ACTION_FULL_RESTORE_ZIP:
+                startFullRestoreZipPicker();
+                break;
             case ACTION_EXPORT_GAME_DATA:
                 startFilePicker(mLaunchExportGameDataFilePicker, Intent.FLAG_GRANT_WRITE_URI_PERMISSION, false);
                 break;
@@ -269,5 +297,123 @@ public class ImportExportActivity extends AppCompatPreferenceActivity implements
         }
 
         return returnValue;
+    }
+
+    private void startFullBackupZipCreator() {
+        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date());
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, "Mupen64PlusAE_Backup_" + timestamp + ".zip");
+        try {
+            mLaunchFullBackupZipPicker.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            Notifier.showToast(this, R.string.toast_noFileManagerFound);
+        }
+    }
+
+    private void startFullRestoreZipPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
+        try {
+            mLaunchFullRestoreZipPicker.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            Notifier.showToast(this, R.string.toast_noFileManagerFound);
+        }
+    }
+
+    private void showBackupProgress(int messageRes) {
+        dismissBackupProgress();
+        mBackupProgressDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.importExportActivity_fullBackupCategory)
+                .setMessage(messageRes)
+                .setCancelable(false)
+                .show();
+    }
+
+    private void dismissBackupProgress() {
+        if (mBackupProgressDialog != null && mBackupProgressDialog.isShowing()) {
+            try {
+                mBackupProgressDialog.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
+        mBackupProgressDialog = null;
+    }
+
+    private void runFullBackupExport(Uri destUri) {
+        showBackupProgress(R.string.fullBackup_exportingProgress);
+        final Context appCtx = getApplicationContext();
+        final AppData appData = mAppData;
+        final GlobalPrefs globalPrefs = mGlobalPrefs;
+        new Thread(() -> {
+            FullBackupManager.BackupResult res = FullBackupManager.exportFullBackup(appCtx, destUri, appData, globalPrefs);
+            runOnUiThread(() -> {
+                dismissBackupProgress();
+                if (isFinishing() || isDestroyed()) return;
+                if (res.success) {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.fullBackup_exportSuccessTitle)
+                            .setMessage(getString(R.string.fullBackup_exportSuccessMessage, res.fileCount))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                } else {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.fullBackup_failedTitle)
+                            .setMessage(getString(R.string.fullBackup_exportFailedMessage,
+                                    res.errorMessage != null ? res.errorMessage : ""))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                }
+            });
+        }, "FullBackupExport").start();
+    }
+
+    private void promptRestoreModeAndRun(Uri sourceUri) {
+        String[] modes = new String[] {
+                getString(R.string.fullBackup_restoreModeMerge),
+                getString(R.string.fullBackup_restoreModeOverwrite)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.fullBackup_restoreModeTitle)
+                .setItems(modes, (dialog, which) -> runFullBackupImport(sourceUri, which == 1))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void runFullBackupImport(Uri sourceUri, boolean overwriteExisting) {
+        showBackupProgress(R.string.fullBackup_importingProgress);
+        final Context appCtx = getApplicationContext();
+        final AppData appData = mAppData;
+        final GlobalPrefs globalPrefs = mGlobalPrefs;
+        new Thread(() -> {
+            FullBackupManager.BackupResult res = FullBackupManager.importFullBackup(appCtx, sourceUri, appData, globalPrefs, overwriteExisting);
+            runOnUiThread(() -> {
+                dismissBackupProgress();
+                if (isFinishing() || isDestroyed()) return;
+                if (res.success) {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.fullBackup_importSuccessTitle)
+                            .setMessage(getString(R.string.fullBackup_importSuccessMessage, res.fileCount, res.skippedCount))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                } else {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.fullBackup_failedTitle)
+                            .setMessage(getString(R.string.fullBackup_importFailedMessage,
+                                    res.errorMessage != null ? res.errorMessage : ""))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                }
+            });
+        }, "FullBackupImport").start();
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissBackupProgress();
+        super.onDestroy();
     }
 }

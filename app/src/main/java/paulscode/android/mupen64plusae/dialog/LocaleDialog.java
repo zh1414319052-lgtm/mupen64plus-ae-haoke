@@ -2,7 +2,6 @@ package paulscode.android.mupen64plusae.dialog;
 
 import android.app.Dialog;
 import android.content.SharedPreferences;
-import android.content.res.Resources;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -12,11 +11,12 @@ import androidx.preference.PreferenceManager;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.text.WordUtils;
-import paulscode.android.mupen64plusae.R;
 
 import java.util.Locale;
 
 import paulscode.android.mupen64plusae.ActivityHelper;
+import paulscode.android.mupen64plusae.R;
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 
 public class LocaleDialog extends DialogFragment
 {
@@ -42,11 +42,8 @@ public class LocaleDialog extends DialogFragment
     private Locale createLocale( String code )
     {
         if (code == null || code.isEmpty()) {
-            return null; // Handle null or empty input gracefully
+            return null;
         }
-
-        // Conform to the BCP 47 standard by replacing underscores with hyphens.
-        // Example: "en_US" becomes "en-US"
         String languageTag = code.replace('_', '-');
         return Locale.forLanguageTag(languageTag);
     }
@@ -54,6 +51,10 @@ public class LocaleDialog extends DialogFragment
     private void createLocales(){
         mPreferences = PreferenceManager.getDefaultSharedPreferences( requireContext() );
         mLocaleCode = mPreferences.getString( KEY_LOCALE_OVERRIDE, DEFAULT_LOCALE_OVERRIDE );
+        if (mLocaleCode == null) {
+            mLocaleCode = DEFAULT_LOCALE_OVERRIDE;
+        }
+
         final Locale[] availableLocales = Locale.getAvailableLocales();
         String[] values = requireContext().getResources().getStringArray( R.array.localeOverride_values );
         String[] entries = new String[values.length];
@@ -61,21 +62,22 @@ public class LocaleDialog extends DialogFragment
         {
             final Locale locale = createLocale( values[i] );
 
-            // Get intersection of languages (available on device) and (translated for Mupen)
-            if( locale != null && ArrayUtils.contains( availableLocales, locale ) )
+            if( "zh_CN".equalsIgnoreCase( values[i] ) )
             {
-                // Get the name of the language, as written natively
+                entries[i] = "简体中文";
+            }
+            else if( locale != null && ArrayUtils.contains( availableLocales, locale ) )
+            {
                 entries[i] = WordUtils.capitalize( locale.getDisplayName( locale ) );
             }
             else
             {
-                // Remove the item from the list
                 entries = ArrayUtils.remove( entries, i );
                 values = ArrayUtils.remove( values, i );
             }
         }
         entries[0] = requireContext().getString( R.string.localeOverride_entrySystemDefault );
-        values[0] = Resources.getSystem().getConfiguration().getLocales().get(0).getLanguage();
+        values[0] = DEFAULT_LOCALE_OVERRIDE;
 
         mLocaleNames = entries;
         mLocaleCodes = values;
@@ -87,18 +89,23 @@ public class LocaleDialog extends DialogFragment
     {
         final String title = getArguments() != null ? getArguments().getString(STATE_TITLE) : "";
 
-        // Locale
         createLocales();
 
         Builder builder = new Builder(requireActivity());
         builder.setTitle(title);
-        builder.setCancelable(false);
-        final int currentIndex = ArrayUtils.indexOf( mLocaleCodes, mLocaleCode );
-        builder.setSingleChoiceItems( mLocaleNames, currentIndex, (dialog, which) -> {
+        builder.setNegativeButton(android.R.string.cancel, null);
+        int currentIndex = ArrayUtils.indexOf( mLocaleCodes, mLocaleCode );
+        if (currentIndex < 0) {
+            currentIndex = 0;
+        }
+        final int initialIndex = currentIndex;
+        builder.setSingleChoiceItems( mLocaleNames, initialIndex, (dialog, which) -> {
             dialog.dismiss();
-            if( which >= 0 && which != currentIndex )
+            if( which >= 0 && which != initialIndex )
             {
-                mPreferences.edit().putString( KEY_LOCALE_OVERRIDE, mLocaleCodes[which] ).apply();
+                String selectedCode = mLocaleCodes[which];
+                LocaleContextWrapper.setLocaleCode(selectedCode);
+                mPreferences.edit().putString( KEY_LOCALE_OVERRIDE, selectedCode ).apply();
                 try{
                     requireActivity().finishAffinity();
                 } catch(Exception e ){ e.printStackTrace(); }

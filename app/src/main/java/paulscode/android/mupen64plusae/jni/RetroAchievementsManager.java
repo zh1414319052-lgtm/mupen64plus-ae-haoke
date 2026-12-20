@@ -3,6 +3,8 @@ package paulscode.android.mupen64plusae.jni;
 import android.content.Context;
 import android.os.Environment;
 import paulscode.android.mupen64plusae.BuildConfig;
+import paulscode.android.mupen64plusae.R;
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -126,7 +128,7 @@ public class RetroAchievementsManager {
         openLogFile();
         android.content.SharedPreferences prefs =
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
-        String hostOverride = prefs.getString(PREF_HOST_OVERRIDE, "");
+        String hostOverride = BuildConfig.DEBUG ? prefs.getString(PREF_HOST_OVERRIDE, "") : "";
         bridge.rcheevosSetHost(hostOverride);
         if (!hostOverride.isEmpty()) raLog("Using RA host override: " + hostOverride);
         bridge.rcheevosInit(username, token);
@@ -142,6 +144,9 @@ public class RetroAchievementsManager {
     public static String getUsername() { return sUsername; }
 
     public static void setHostOverride(Context context, String host) {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
         String value = host == null ? "" : host.trim();
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
                 .edit().putString(PREF_HOST_OVERRIDE, value).apply();
@@ -187,12 +192,14 @@ public class RetroAchievementsManager {
      * @param handle   Opaque handle to pass back to rcheevosServerResponse
      */
     public static void onServerCall(final String url, final String postData, final long handle) {
-        if (sAeBridge == null) return;
+        final AeBridgeLibrary bridge = sAeBridge;
+        if (bridge == null) return;
         new Thread(() -> {
             int httpStatus = 0;
             String body = "";
+            HttpURLConnection conn = null;
             try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+                conn = (HttpURLConnection) new URL(url).openConnection();
                 conn.setConnectTimeout(10_000);
                 conn.setReadTimeout(10_000);
                 conn.setRequestProperty("User-Agent", "mupen64plus-ae/3.0 (Android)");
@@ -203,25 +210,33 @@ public class RetroAchievementsManager {
                             "application/x-www-form-urlencoded");
                     byte[] bytes = postData.getBytes(StandardCharsets.UTF_8);
                     conn.setFixedLengthStreamingMode(bytes.length);
-                    conn.getOutputStream().write(bytes);
+                    try (java.io.OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
                 }
                 httpStatus = conn.getResponseCode();
-                InputStream is = httpStatus < 400
-                        ? conn.getInputStream() : conn.getErrorStream();
-                if (is != null) body = new String(readAll(is), StandardCharsets.UTF_8);
+                try (InputStream is = httpStatus < 400
+                        ? conn.getInputStream() : conn.getErrorStream()) {
+                    if (is != null) body = new String(readAll(is), StandardCharsets.UTF_8);
+                }
                 String shortUrl = url.split("\\?")[0];
-                String snippet  = body.substring(0, Math.min(body.length(), 200));
                 if (httpStatus >= 400 || body.contains("\"Success\":false"))
-                    raLogW("HTTP " + httpStatus + " " + shortUrl + " -> " + snippet);
+                    raLogW("HTTP " + httpStatus + " " + shortUrl);
                 else
-                    Log.d(TAG, "HTTP " + httpStatus + " " + shortUrl + " -> " + snippet);
+                    Log.d(TAG, "HTTP " + httpStatus + " " + shortUrl);
             } catch (Exception e) {
                 raLogW("HTTP request failed for " + url.split("\\?")[0] + ": " + e.getMessage());
                 // RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR = -2
                 // Tells rcheevos this is a transient failure it should retry
                 httpStatus = -2;
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
             }
-            sAeBridge.rcheevosServerResponse(handle, httpStatus, body);
+            if (sAeBridge == bridge) {
+                bridge.rcheevosServerResponse(handle, httpStatus, body);
+            }
         }, "RA-HTTP").start();
     }
 
@@ -277,9 +292,12 @@ public class RetroAchievementsManager {
             if (listener != null) {
                 listener.onRaAchievementTriggered(title, description, points, badgeUrl, unofficial);
             } else if (sAppContext != null) {
-                String header = unofficial ? "Unofficial Achievement Unlocked!" : "Achievement Unlocked!";
-                Toast.makeText(sAppContext,
-                        header + "\n" + title + " (" + points + " pts)\n" + description,
+                Context loc = LocaleContextWrapper.wrap(sAppContext);
+                String header = loc.getString(unofficial
+                        ? R.string.ra_achievement_unofficial_unlocked_header
+                        : R.string.ra_achievement_unlocked_header);
+                Toast.makeText(loc,
+                        loc.getString(R.string.ra_achievement_unlocked_body, header, title, points, description),
                         Toast.LENGTH_LONG).show();
             }
         });
@@ -293,9 +311,10 @@ public class RetroAchievementsManager {
             if (listener != null) {
                 listener.onRaGameCompleted(gameTitle, hardcore, badgeUrl);
             } else if (sAppContext != null) {
-                String verb = hardcore ? "Mastered" : "Completed";
-                Toast.makeText(sAppContext,
-                        verb + ": " + gameTitle + "\nAll achievements unlocked!",
+                Context loc = LocaleContextWrapper.wrap(sAppContext);
+                String verb = loc.getString(hardcore ? R.string.ra_game_mastered : R.string.ra_game_completed);
+                Toast.makeText(loc,
+                        loc.getString(R.string.ra_game_completed_toast, verb, gameTitle),
                         Toast.LENGTH_LONG).show();
             }
         });
@@ -328,21 +347,23 @@ public class RetroAchievementsManager {
     public static void onLoginSuccess(String displayName, int score) {
         raLog("Logged in as " + displayName + " (" + score + " softcore pts)");
         if (sMainHandler == null || sAppContext == null) return;
-        sMainHandler.post(() ->
-            Toast.makeText(sAppContext,
-                    "RetroAchievements: Logged in as " + displayName + " (" + score + " softcore pts)",
-                    Toast.LENGTH_SHORT).show()
-        );
+        sMainHandler.post(() -> {
+            Context loc = LocaleContextWrapper.wrap(sAppContext);
+            Toast.makeText(loc,
+                    loc.getString(R.string.ra_login_softcore_toast, displayName, score),
+                    Toast.LENGTH_SHORT).show();
+        });
     }
 
     public static void onServerError(String api, String message) {
         raLogW("Server error [" + api + "]: " + message);
         if (sMainHandler == null || sAppContext == null) return;
-        sMainHandler.post(() ->
-            Toast.makeText(sAppContext,
-                    "RetroAchievements error: " + message,
-                    Toast.LENGTH_LONG).show()
-        );
+        sMainHandler.post(() -> {
+            Context loc = LocaleContextWrapper.wrap(sAppContext);
+            Toast.makeText(loc,
+                    loc.getString(R.string.ra_server_error_toast, message),
+                    Toast.LENGTH_LONG).show();
+        });
     }
 
     public static String getRichPresence() {
@@ -354,29 +375,34 @@ public class RetroAchievementsManager {
         raLog("Scoreboard: submitted=" + submitted + " best=" + best
                 + " rank=" + rank + "/" + total);
         if (sMainHandler == null || sAppContext == null) return;
-        sMainHandler.post(() ->
-            Toast.makeText(sAppContext,
-                    "Score: " + submitted + "  |  Best: " + best
-                    + "\nRank #" + rank + " of " + total,
-                    Toast.LENGTH_LONG).show()
-        );
+        sMainHandler.post(() -> {
+            Context loc = LocaleContextWrapper.wrap(sAppContext);
+            Toast.makeText(loc,
+                    loc.getString(R.string.ra_leaderboard_scoreboard_toast, submitted, best, rank, total),
+                    Toast.LENGTH_LONG).show();
+        });
     }
 
     public static void onLeaderboardStarted(String title) {
         raLog("Leaderboard started: " + title);
         if (sMainHandler == null || sAppContext == null) return;
-        sMainHandler.post(() ->
-            Toast.makeText(sAppContext, "Leaderboard: " + title, Toast.LENGTH_SHORT).show()
-        );
+        sMainHandler.post(() -> {
+            Context loc = LocaleContextWrapper.wrap(sAppContext);
+            Toast.makeText(loc,
+                    loc.getString(R.string.ra_leaderboard_started_toast, title),
+                    Toast.LENGTH_SHORT).show();
+        });
     }
 
     public static void onLeaderboardSubmitted(String title, String value) {
         raLog("Leaderboard submitted: " + title + " = " + value);
         if (sMainHandler == null || sAppContext == null) return;
-        sMainHandler.post(() ->
-            Toast.makeText(sAppContext, "Score submitted: " + value + "\n" + title,
-                    Toast.LENGTH_LONG).show()
-        );
+        sMainHandler.post(() -> {
+            Context loc = LocaleContextWrapper.wrap(sAppContext);
+            Toast.makeText(loc,
+                    loc.getString(R.string.ra_leaderboard_submitted_toast, value, title),
+                    Toast.LENGTH_LONG).show();
+        });
     }
 
     private static byte[] readAll(InputStream is) throws IOException {

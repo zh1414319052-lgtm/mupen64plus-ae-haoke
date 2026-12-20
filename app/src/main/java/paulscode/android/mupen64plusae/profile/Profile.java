@@ -198,6 +198,24 @@ public class Profile implements Comparable<Profile>
     {
         put( key, String.valueOf( value ) );
     }
+
+    public java.util.Map<String, String> snapshotData()
+    {
+        return new HashMap<>( data );
+    }
+
+    public void restoreData( java.util.Map<String, String> snapshot )
+    {
+        if (snapshot == null) {
+            return;
+        }
+        String preservedComment = comment;
+        data.clear();
+        data.putAll( snapshot );
+        if (preservedComment != null && !data.containsKey( KEY_COMMENT )) {
+            data.put( KEY_COMMENT, preservedComment );
+        }
+    }
     
     /**
      * Reads key-value pairs from a given config file into the profile. Key-value pairs that already

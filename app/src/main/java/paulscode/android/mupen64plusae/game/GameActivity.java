@@ -28,6 +28,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.drawable.BitmapDrawable;
 import android.hardware.SensorManager;
+import android.hardware.input.InputManager;
 import android.media.AudioManager;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
@@ -88,6 +89,8 @@ import paulscode.android.mupen64plusae.GameSidebar;
 import paulscode.android.mupen64plusae.GameSidebar.GameSidebarActionHandler;
 import paulscode.android.mupen64plusae.dialog.ConfirmationDialog.PromptConfirmListener;
 import paulscode.android.mupen64plusae.dialog.Prompt;
+import paulscode.android.mupen64plusae.dialog.SaveSlotManagerDialog;
+import paulscode.android.mupen64plusae.input.AbstractController;
 import paulscode.android.mupen64plusae.input.PeripheralController;
 import paulscode.android.mupen64plusae.input.SensorController;
 import paulscode.android.mupen64plusae.input.TouchController;
@@ -106,13 +109,16 @@ import paulscode.android.mupen64plusae.persistent.GamePrefs;
 import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 import paulscode.android.mupen64plusae.jni.CoreTypes.PakType;
 import paulscode.android.mupen64plusae.profile.ControllerProfile;
+import paulscode.android.mupen64plusae.profile.Profile;
 import paulscode.android.mupen64plusae.util.CountryCode;
 import paulscode.android.mupen64plusae.util.DisplayResolutionData;
 import paulscode.android.mupen64plusae.util.DisplayWrapper;
 import paulscode.android.mupen64plusae.util.FileUtil;
+import paulscode.android.mupen64plusae.util.LibraryMetadataStore;
 import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import paulscode.android.mupen64plusae.util.Notifier;
 import paulscode.android.mupen64plusae.util.RomDatabase;
+import paulscode.android.mupen64plusae.util.SaveSlotHelper;
 
 import static paulscode.android.mupen64plusae.persistent.GlobalPrefs.DEFAULT_LOCALE_OVERRIDE;
 
@@ -183,9 +189,36 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
     // Activity and views
     private GameOverlay mOverlay;
     private FpsOverlay mFpsOverlay;
+    private RetroBezelView mRetroBezelView;
     private DrawerLayout mDrawerLayout;
     private GameSidebar mGameSidebar;
     private GameSurface mGameSurface;
+
+    // In-game Quick HUD, Turbo/Combo, Gamepad Auto-Hide & Playtime Tracking
+    private View mQuickHudContainer;
+    private View mQuickHudActions;
+    private TextView mBtnHudFastForward;
+    private TextView mBtnHudSlots;
+    private TextView mBtnHudCollapse;
+    private boolean mQuickHudEnabled = true;
+    private boolean mQuickHudCollapsed = false;
+
+    private View mTurboComboContainer;
+    private TextView mBtnTurboToggle;
+    private TextView mBtnComboHold;
+    private boolean mTurboComboVisible = false;
+    private String mComboPreset = "ab";
+    private boolean mTurboPulseHigh = true;
+    private static final long TURBO_HALF_PERIOD_MS = 42L;
+
+    private InputManager mInputManager;
+    private InputManager.InputDeviceListener mInputDeviceListener;
+    private boolean mManualTouchOverride = false;
+    private boolean mGamepadHiddenToastShown = false;
+
+    private long mPlayActiveStartMs = 0L;
+    private long mAccumulatedPlayMs = 0L;
+    private boolean mSaveManagerOpen = false;
 
     // Input resources
     private VisibleTouchMap mTouchscreenMap;
@@ -241,31 +274,7 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
 
     @Override
     protected void attachBaseContext(Context newBase) {
-
-        String localeCode;
-
-        try
-        {
-            // Fire TV Cube (2nd generation) on Android 9 ( Fire OS 7.2.4.2 / PS7242/2216 ) crash here with a null exception when calling getDefaultSharedPreferences.
-            SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences( newBase );
-
-            // Locale
-            localeCode = preferences.getString( GlobalPrefs.KEY_LOCALE_OVERRIDE, DEFAULT_LOCALE_OVERRIDE );
-        }
-        catch(NullPointerException exception)
-        {
-            Log.i(TAG, "Null exception in attachBaseContext");
-            localeCode = LocaleContextWrapper.getLocalCode();
-        }
-
-        if(TextUtils.isEmpty(localeCode))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,localeCode));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -377,11 +386,18 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         this.setContentView( R.layout.game_activity);
 
         mGameSurface = this.findViewById(R.id.shaderSurface);
+        mRetroBezelView = findViewById(R.id.retroBezelView);
 
         mOverlay = findViewById(R.id.gameOverlay);
         mFpsOverlay = findViewById(R.id.fpsOverlay);
         mDrawerLayout = findViewById(R.id.drawerLayout);
         mGameSidebar = findViewById(R.id.gameSidebar);
+
+        if (mRetroBezelView != null) {
+            mRetroBezelView.setBezelStyle(mGlobalPrefs.retroBezelStyle);
+            mGameSurface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                    mRetroBezelView.setViewportRect(l, t, r, b));
+        }
 
         // Container for leaderboard tracker overlays — bottom-right corner
         mTrackerContainer = new LinearLayout(this);
@@ -518,16 +534,20 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
             @Override
             public void onDrawerClosed(@NonNull View arg0)
             {
-                if (mCoreFragment != null) {
+                if (mCoreFragment != null && !mSaveManagerOpen) {
                     mCoreFragment.resumeEmulator();
                 }
 
                 mDrawerOpenState = false;
+                if (!mSaveManagerOpen) {
+                    startPlaytimeTimer();
+                }
             }
 
             @Override
             public void onDrawerOpened(@NonNull View arg0)
             {
+                pausePlaytimeTimer();
                 if(mCoreFragment != null)
                 {
                     mCoreFragment.pauseEmulator();
@@ -556,7 +576,7 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
             // The touch map and overlay are needed to display frame rate and/or controls
             mTouchscreenMap = new VisibleTouchMap( this.getResources() );
             mTouchscreenMap.load( mGlobalPrefs.isCustomTouchscreenSkin ? null : this,
-                    mGlobalPrefs.touchscreenSkinPath, mGamePrefs.touchscreenProfile,
+                    mGlobalPrefs.touchscreenSkinPath, resolveActiveTouchscreenProfile(),
                     mGlobalPrefs.isTouchscreenAnimated, mGlobalPrefs.touchscreenScale, mGlobalPrefs.touchscreenTransparency );
 
             mOverlay.initialize(mTouchscreenMap, !mGamePrefs.isTouchscreenHidden,
@@ -584,6 +604,10 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
 
         if(mGlobalPrefs.touchscreenAutoHideEnabled)
             mHandler.postDelayed(mPeriodicChecker, 500);
+
+        initQuickHud();
+        initTurboCombo();
+        initGamepadAutoHide();
 
         mDrawerLayout.setOnHoverListener((v, event) -> {
             if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
@@ -692,13 +716,22 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
             //mGameSidebar.requestFocus();
             mDrawerLayout.requestFocus();
             ReloadAllMenus();
+        } else if (!mSaveManagerOpen) {
+            startPlaytimeTimer();
         }
+        updateQuickHudState();
     }
 
     @Override
     public void onPause() {
         super.onPause();
         Log.i(TAG, "onPause");
+        pausePlaytimeTimer();
+        flushPlaytimeAsync();
+        stopTurboLoop();
+        if (mTouchscreenController != null) {
+            mTouchscreenController.clearComboButtons();
+        }
         RetroAchievementsManager.setGameLoadListener(null);
         if (mTrackerContainer != null) {
             mTrackerContainer.removeAllViews();
@@ -760,7 +793,16 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         if(mHandler != null)
         {
             mHandler.removeCallbacks(mPeriodicChecker);
+            mHandler.removeCallbacks(mTurboRunnable);
         }
+
+        if (mInputManager != null && mInputDeviceListener != null) {
+            mInputManager.unregisterInputDeviceListener(mInputDeviceListener);
+            mInputDeviceListener = null;
+        }
+
+        pausePlaytimeTimer();
+        flushPlaytimeAsync();
 
         if (mOverlay != null) {
             mOverlay.onDestroy();
@@ -809,6 +851,33 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
             mGameSidebar.getMenu().findItem(R.id.menuItem_disable_frame_limiter);
         frameLimiterItem.setTitle(this.getString(resId));
 
+        final MenuItem quickHudItem = mGameSidebar.getMenu().findItem(R.id.menuItem_toggle_quick_hud);
+        if (quickHudItem != null) {
+            quickHudItem.setTitle(mQuickHudEnabled ? R.string.menuItem_hideQuickHud : R.string.menuItem_showQuickHud);
+        }
+        final MenuItem touchToggleItem = mGameSidebar.getMenu().findItem(R.id.menuItem_toggle_touch_controls);
+        if (touchToggleItem != null) {
+            if (!mGamePrefs.isTouchscreenEnabled) {
+                touchToggleItem.setVisible(false);
+            } else {
+                touchToggleItem.setTitle(mOverlay.isForceHidden()
+                        ? R.string.menuItem_showTouchControls
+                        : R.string.menuItem_hideTouchControls);
+            }
+        }
+        final MenuItem turboItem = mGameSidebar.getMenu().findItem(R.id.menuItem_toggle_turbo_combo);
+        if (turboItem != null) {
+            if (!mGamePrefs.isTouchscreenEnabled) {
+                turboItem.setVisible(false);
+            } else {
+                turboItem.setTitle(mTurboComboVisible
+                        ? R.string.menuItem_hideTurboCombo
+                        : R.string.menuItem_showTurboCombo);
+            }
+        }
+
+        updateQuickHudState();
+
         //Reload player pak settings
         UpdateControllerMenu(R.id.menuItem_player_one, mGamePrefs.isPlugged[0], 1);
         UpdateControllerMenu(R.id.menuItem_player_two, mGamePrefs.isPlugged[1], 2);
@@ -855,6 +924,7 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         mGameSidebar.reload();
 
         mGamePrefs.putCurrentSlot(mCoreFragment.getSlot());
+        updateQuickHudState();
     }
 
     @Override
@@ -905,15 +975,19 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
                     mGameSidebar.getMenu().findItem(R.id.menuItem_toggle_speed);
             toggleSpeedItem.setTitle(this.getString(R.string.menuItem_toggleSpeed, mCoreFragment.getCurrentSpeed()));
             mGameSidebar.reload();
+            updateQuickHudState();
         } else if (menuItem.getItemId() ==  R.id.menuItem_set_speed ) {
             mCoreFragment.setCustomSpeedFromPrompt();
         } else if (menuItem.getItemId() ==  R.id.menuItem_screenshot) {
             mGameSurface.takeScreenshot(mGlobalPrefs.screenshotsDir, mRomGoodName);
+        } else if (menuItem.getItemId() == R.id.menuItem_save_manager) {
+            openSaveSlotManager();
         } else if (menuItem.getItemId() ==  R.id.menuItem_set_slot) {
             mCoreFragment.setSlotFromPrompt();
         } else if (menuItem.getItemId() ==  R.id.menuItem_slot_load) {
             mCoreFragment.loadSlot();
         } else if (menuItem.getItemId() ==  R.id.menuItem_slot_save) {
+            captureCurrentSlotThumbnail(mCoreFragment.getSlot());
             mCoreFragment.saveSlot();
 
             if( mDrawerLayout.isDrawerOpen( GravityCompat.START ) )
@@ -921,6 +995,22 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
                 mDrawerLayout.closeDrawer( GravityCompat.START );
                 mOverlay.requestFocus();
             }
+        } else if (menuItem.getItemId() == R.id.menuItem_toggle_quick_hud) {
+            mQuickHudEnabled = !mQuickHudEnabled;
+            updateQuickHudState();
+            ReloadAllMenus();
+        } else if (menuItem.getItemId() == R.id.menuItem_toggle_touch_controls) {
+            if (mOverlay != null) {
+                boolean nextHidden = !mOverlay.isForceHidden();
+                mManualTouchOverride = true;
+                mOverlay.setForceHidden(nextHidden);
+                updateTurboComboVisibility();
+                ReloadAllMenus();
+            }
+        } else if (menuItem.getItemId() == R.id.menuItem_toggle_turbo_combo) {
+            mTurboComboVisible = !mTurboComboVisible;
+            updateTurboComboVisibility();
+            ReloadAllMenus();
         } else if (menuItem.getItemId() ==  R.id.menuItem_file_load) {
             mCoreFragment.loadFileFromPrompt();
         } else if (menuItem.getItemId() ==  R.id.menuItem_file_save) {
@@ -1082,7 +1172,7 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
                     icon.setImageBitmap(null);
                     icon.setTag(item.badgeUrl);  // URL as tag to discard stale async callbacks
                     icon.setAlpha(item.unlocked ? 1f : 0.5f);
-                    titleTv.setText(item.title + " (" + item.points + " pts)");
+                    titleTv.setText(getString(R.string.ra_achievement_points_format, item.title, item.points));
                     titleTv.setAlpha(item.unlocked ? 1f : 0.6f);
                     descTv.setText(item.description);
                     descTv.setAlpha(item.unlocked ? 0.8f : 0.5f);
@@ -1222,8 +1312,8 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         row.addView(icon);
 
         TextView tv = new TextView(this);
-        String text = "RetroAchievements\n" + title + "\n" + earned + "/" + total + " achievements";
-        if (unsupported > 0) text += "\n(" + unsupported + " won't trigger)";
+        String text = getString(R.string.ra_game_loaded_banner, title, earned, total);
+        if (unsupported > 0) text += "\n" + getString(R.string.ra_game_loaded_unsupported, unsupported);
         tv.setText(text);
         tv.setTextColor(Color.WHITE);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -1280,8 +1370,10 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         row.addView(icon);
 
         TextView tv = new TextView(this);
-        String header = unofficial ? "Unofficial Achievement Unlocked!" : "Achievement Unlocked!";
-        tv.setText(header + "\n" + title + " (" + points + " pts)\n" + description);
+        String header = getString(unofficial
+                ? R.string.ra_achievement_unofficial_unlocked_header
+                : R.string.ra_achievement_unlocked_header);
+        tv.setText(getString(R.string.ra_achievement_unlocked_body, header, title, points, description));
         tv.setTextColor(Color.WHITE);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         row.addView(tv);
@@ -1333,7 +1425,7 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         textBlock.setOrientation(LinearLayout.VERTICAL);
 
         TextView headerTv = new TextView(this);
-        headerTv.setText(hardcore ? "Mastered!" : "Completed!");
+        headerTv.setText(hardcore ? R.string.ra_game_mastered : R.string.ra_game_completed);
         headerTv.setTextColor(0xFFFFD700);
         headerTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         textBlock.addView(headerTv);
@@ -1634,6 +1726,11 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         // map keyboards
         if (!isKeyboard) {
             checkForNewController(AbstractProvider.getHardwareId( event ) );
+            if (mGlobalPrefs.touchscreenAutoHideOnGamepad && mGamePrefs.isTouchscreenEnabled
+                    && !mManualTouchOverride && mOverlay != null && !mOverlay.isForceHidden()) {
+                mOverlay.setForceHidden(true);
+                showGamepadHiddenToastOnce();
+            }
         }
 
         boolean isPlayer1 = mGamePrefs.playerMap.testHardware(AbstractProvider.getHardwareId( event ), 1);
@@ -1877,6 +1974,9 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouch(View view, MotionEvent motionEvent) {
+        if (mOverlay != null && mOverlay.isForceHidden()) {
+            return false;
+        }
 
         mLastTouchTime = System.currentTimeMillis() / 1000L;
 
@@ -1885,8 +1985,14 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent motionEvent) {
-        if(mGlobalPrefs.touchscreenAutoHideEnabled)
+        if (mGlobalPrefs.touchscreenAutoHideOnGamepad && mGamePrefs.isTouchscreenEnabled
+                && !mManualTouchOverride && mOverlay != null && !mOverlay.isForceHidden()
+                && isGamepadOrJoystickSource(motionEvent.getSource())) {
+            mOverlay.setForceHidden(true);
+            showGamepadHiddenToastOnce();
+        } else if(mGlobalPrefs.touchscreenAutoHideEnabled) {
             mOverlay.onTouchControlsHide();
+        }
 
         // Attempt to reconnect any disconnected devices
         checkForNewController(AbstractProvider.getHardwareId( motionEvent ) );
@@ -1971,5 +2077,401 @@ public class GameActivity extends AppCompatActivity implements PromptConfirmList
         if (mIsNetplayServer && mNetplayServerDialog != null) {
             mNetplayServerDialog.onUpnpPortsObtained(tcpPort1, tcpPort2, udpPort2);
         }
+    }
+
+    private Profile resolveActiveTouchscreenProfile() {
+        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        if (isPortrait && mGamePrefs.touchscreenProfilePortrait != null) {
+            return mGamePrefs.touchscreenProfilePortrait;
+        }
+        return mGamePrefs.touchscreenProfile;
+    }
+
+    private void captureCurrentSlotThumbnail(int slot) {
+        if (mGameSurface == null || mGamePrefs == null || TextUtils.isEmpty(mRomMd5)) {
+            return;
+        }
+        File thumbFile = SaveSlotHelper.getSlotThumbnailFile(mGamePrefs, mRomMd5, slot);
+        SaveSlotHelper.captureSurfaceThumbnail(mGameSurface, thumbFile);
+    }
+
+    private void openSaveSlotManager() {
+        if (mCoreFragment == null) {
+            return;
+        }
+        mSaveManagerOpen = true;
+        pausePlaytimeTimer();
+        mCoreFragment.pauseEmulator();
+        if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+            mDrawerLayout.closeDrawer(GravityCompat.START);
+        }
+        SaveSlotManagerDialog.show(
+                this,
+                mGamePrefs,
+                mRomMd5,
+                mRomGoodName,
+                mGamePrefs.isFlatGameDataPath(),
+                mCoreFragment.getSlot(),
+                new SaveSlotManagerDialog.SlotActionCallback() {
+                    @Override
+                    public void onSaveToSlot(int slot) {
+                        mSaveManagerOpen = false;
+                        captureCurrentSlotThumbnail(slot);
+                        if (mCoreFragment != null) {
+                            mCoreFragment.selectAndSaveSlot(slot);
+                            mCoreFragment.resumeEmulator();
+                        }
+                        updateQuickHudState();
+                        startPlaytimeTimer();
+                    }
+
+                    @Override
+                    public void onLoadFromSlot(int slot) {
+                        mSaveManagerOpen = false;
+                        if (mCoreFragment != null) {
+                            mCoreFragment.selectAndLoadSlot(slot);
+                            mCoreFragment.resumeEmulator();
+                        }
+                        updateQuickHudState();
+                        startPlaytimeTimer();
+                    }
+
+                    @Override
+                    public void onLoadAutoSave(File autoSaveFile) {
+                        mSaveManagerOpen = false;
+                        if (mCoreFragment != null) {
+                            mCoreFragment.loadStateFile(autoSaveFile);
+                            mCoreFragment.resumeEmulator();
+                        }
+                        startPlaytimeTimer();
+                    }
+
+                    @Override
+                    public void onDialogClosed() {
+                        mSaveManagerOpen = false;
+                        if (mCoreFragment != null && !mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+                            mCoreFragment.resumeEmulator();
+                            startPlaytimeTimer();
+                        }
+                    }
+                });
+    }
+
+    private void initQuickHud() {
+        mQuickHudContainer = findViewById(R.id.quickHudContainer);
+        mQuickHudActions = findViewById(R.id.quickHudActions);
+        mBtnHudFastForward = findViewById(R.id.btnHudFastForward);
+        TextView btnSave = findViewById(R.id.btnHudQuickSave);
+        TextView btnLoad = findViewById(R.id.btnHudQuickLoad);
+        mBtnHudSlots = findViewById(R.id.btnHudSlots);
+        mBtnHudCollapse = findViewById(R.id.btnHudCollapse);
+
+        mQuickHudEnabled = mGlobalPrefs.showInGameQuickHud && !mGlobalPrefs.isBigScreenMode;
+        if (mQuickHudContainer == null) {
+            return;
+        }
+
+        if (mBtnHudFastForward != null) {
+            mBtnHudFastForward.setOnClickListener(v -> {
+                if (mCoreFragment != null) {
+                    mCoreFragment.toggleSpeed();
+                    updateQuickHudState();
+                }
+            });
+        }
+        if (btnSave != null) {
+            btnSave.setOnClickListener(v -> {
+                if (mCoreFragment != null) {
+                    captureCurrentSlotThumbnail(mCoreFragment.getSlot());
+                    mCoreFragment.saveSlot();
+                    updateQuickHudState();
+                }
+            });
+        }
+        if (btnLoad != null) {
+            btnLoad.setOnClickListener(v -> {
+                if (mCoreFragment != null) {
+                    mCoreFragment.loadSlot();
+                }
+            });
+        }
+        if (mBtnHudSlots != null) {
+            mBtnHudSlots.setOnClickListener(v -> openSaveSlotManager());
+        }
+        if (mBtnHudCollapse != null) {
+            mBtnHudCollapse.setOnClickListener(v -> {
+                mQuickHudCollapsed = !mQuickHudCollapsed;
+                updateQuickHudState();
+            });
+        }
+        updateQuickHudState();
+    }
+
+    private void updateQuickHudState() {
+        if (mQuickHudContainer == null) {
+            return;
+        }
+        mQuickHudContainer.setVisibility(mQuickHudEnabled ? View.VISIBLE : View.GONE);
+        if (!mQuickHudEnabled) {
+            return;
+        }
+        if (mQuickHudActions != null) {
+            mQuickHudActions.setVisibility(mQuickHudCollapsed ? View.GONE : View.VISIBLE);
+        }
+        if (mBtnHudCollapse != null) {
+            mBtnHudCollapse.setText(mQuickHudCollapsed ? "«" : "»");
+        }
+        if (mBtnHudFastForward != null && mCoreFragment != null) {
+            boolean fast = mCoreFragment.getCurrentSpeed() > CoreFragment.BASELINE_SPEED;
+            mBtnHudFastForward.setBackgroundResource(fast ? R.drawable.bg_chip_selected : R.drawable.bg_hud_pill);
+            mBtnHudFastForward.setText(fast
+                    ? getString(R.string.quickHud_ffOn)
+                    : getString(R.string.quickHud_ff));
+        }
+        if (mBtnHudSlots != null && mCoreFragment != null) {
+            mBtnHudSlots.setText(getString(R.string.quickHud_slotBadge, mCoreFragment.getSlot()));
+        }
+    }
+
+    private final Runnable mTurboRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (mTouchscreenController != null && mTouchscreenController.isTurboEnabled()) {
+                mTurboPulseHigh = !mTurboPulseHigh;
+                mTouchscreenController.onTurboTick(mTurboPulseHigh);
+                if (mHandler != null) {
+                    mHandler.postDelayed(this, TURBO_HALF_PERIOD_MS);
+                }
+            }
+        }
+    };
+
+    private void startTurboLoop() {
+        if (mHandler != null) {
+            mHandler.removeCallbacks(mTurboRunnable);
+            mHandler.postDelayed(mTurboRunnable, TURBO_HALF_PERIOD_MS);
+        }
+    }
+
+    private void stopTurboLoop() {
+        if (mHandler != null) {
+            mHandler.removeCallbacks(mTurboRunnable);
+        }
+        if (mTouchscreenController != null && mTouchscreenController.isTurboEnabled()) {
+            mTouchscreenController.setTurboEnabled(false);
+        }
+        updateTurboComboVisuals();
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void initTurboCombo() {
+        mTurboComboContainer = findViewById(R.id.turboComboContainer);
+        mBtnTurboToggle = findViewById(R.id.btnTurboToggle);
+        mBtnComboHold = findViewById(R.id.btnComboHold);
+        mComboPreset = mGlobalPrefs.touchscreenComboPreset;
+        mTurboComboVisible = mGamePrefs.isTouchscreenEnabled && mGlobalPrefs.touchscreenTurboComboEnabled;
+
+        if (mBtnTurboToggle != null) {
+            mBtnTurboToggle.setOnClickListener(v -> {
+                if (mTouchscreenController == null) return;
+                boolean next = !mTouchscreenController.isTurboEnabled();
+                mTouchscreenController.setTurboEnabled(next);
+                if (next) {
+                    startTurboLoop();
+                    Notifier.showToast(this, R.string.turboCombo_turboOnToast);
+                } else {
+                    stopTurboLoop();
+                    Notifier.showToast(this, R.string.turboCombo_turboOffToast);
+                }
+                updateTurboComboVisuals();
+            });
+        }
+
+        TextView btnComboCycle = findViewById(R.id.btnComboCycle);
+        if (btnComboCycle != null) {
+            btnComboCycle.setOnClickListener(v -> cycleComboPreset());
+        }
+
+        if (mBtnComboHold != null) {
+            mBtnComboHold.setOnTouchListener((v, event) -> {
+                if (mTouchscreenController == null) {
+                    return false;
+                }
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    mTouchscreenController.setComboButtons(resolveComboButtons(mComboPreset), true);
+                    v.setBackgroundResource(R.drawable.bg_chip_selected);
+                    return true;
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    mTouchscreenController.clearComboButtons();
+                    v.setBackgroundResource(R.drawable.bg_hud_pill);
+                    return true;
+                }
+                return true;
+            });
+        }
+        updateTurboComboVisibility();
+        updateTurboComboVisuals();
+    }
+
+    private void updateTurboComboVisibility() {
+        if (mTurboComboContainer != null) {
+            boolean show = mTurboComboVisible && mGamePrefs.isTouchscreenEnabled
+                    && (mOverlay == null || !mOverlay.isForceHidden());
+            mTurboComboContainer.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void updateTurboComboVisuals() {
+        if (mBtnTurboToggle != null) {
+            boolean active = mTouchscreenController != null && mTouchscreenController.isTurboEnabled();
+            mBtnTurboToggle.setBackgroundResource(active ? R.drawable.bg_chip_selected : R.drawable.bg_hud_pill);
+            mBtnTurboToggle.setText(active ? R.string.turboCombo_turboOn : R.string.turboCombo_turbo);
+        }
+        if (mBtnComboHold != null) {
+            mBtnComboHold.setText(getComboLabel(mComboPreset));
+        }
+    }
+
+    private void cycleComboPreset() {
+        switch (mComboPreset) {
+            case "ab":
+                mComboPreset = "za";
+                break;
+            case "za":
+                mComboPreset = "zr";
+                break;
+            case "zr":
+                mComboPreset = "lr";
+                break;
+            default:
+                mComboPreset = "ab";
+                break;
+        }
+        if (mTouchscreenController != null) {
+            mTouchscreenController.clearComboButtons();
+        }
+        updateTurboComboVisuals();
+        Notifier.showToast(this, getString(R.string.turboCombo_presetChangedToast, getComboLabel(mComboPreset)));
+    }
+
+    private static int[] resolveComboButtons(String preset) {
+        if ("za".equals(preset)) {
+            return new int[] { AbstractController.BTN_Z, AbstractController.BTN_A };
+        }
+        if ("zr".equals(preset)) {
+            return new int[] { AbstractController.BTN_Z, AbstractController.BTN_R };
+        }
+        if ("lr".equals(preset)) {
+            return new int[] { AbstractController.BTN_L, AbstractController.BTN_R };
+        }
+        return new int[] { AbstractController.BTN_A, AbstractController.BTN_B };
+    }
+
+    private static String getComboLabel(String preset) {
+        if ("za".equals(preset)) return "Z+A";
+        if ("zr".equals(preset)) return "Z+R";
+        if ("lr".equals(preset)) return "L+R";
+        return "A+B";
+    }
+
+    private static boolean isGamepadOrJoystickSource(int sources) {
+        return (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    private boolean hasPhysicalGamepadConnected() {
+        if (mInputManager == null) {
+            return false;
+        }
+        int[] ids = mInputManager.getInputDeviceIds();
+        if (ids == null) {
+            return false;
+        }
+        for (int id : ids) {
+            InputDevice dev = mInputManager.getInputDevice(id);
+            if (dev != null && !dev.isVirtual() && isGamepadOrJoystickSource(dev.getSources())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void showGamepadHiddenToastOnce() {
+        if (!mGamepadHiddenToastShown) {
+            mGamepadHiddenToastShown = true;
+            Notifier.showToast(this, R.string.toast_gamepadConnectedHideTouch);
+        }
+        updateTurboComboVisibility();
+    }
+
+    private void initGamepadAutoHide() {
+        if (!mGamePrefs.isTouchscreenEnabled || !mGlobalPrefs.touchscreenAutoHideOnGamepad) {
+            return;
+        }
+        mInputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (mInputManager == null) {
+            return;
+        }
+        if (hasPhysicalGamepadConnected() && mOverlay != null) {
+            mOverlay.setForceHidden(true);
+            showGamepadHiddenToastOnce();
+        }
+        mInputDeviceListener = new InputManager.InputDeviceListener() {
+            @Override
+            public void onInputDeviceAdded(int deviceId) {
+                if (mManualTouchOverride || mOverlay == null) return;
+                if (hasPhysicalGamepadConnected()) {
+                    mOverlay.setForceHidden(true);
+                    showGamepadHiddenToastOnce();
+                }
+            }
+
+            @Override
+            public void onInputDeviceRemoved(int deviceId) {
+                if (mManualTouchOverride || mOverlay == null) return;
+                if (!hasPhysicalGamepadConnected() && mOverlay.isForceHidden()) {
+                    mOverlay.setForceHidden(false);
+                    mGamepadHiddenToastShown = false;
+                    updateTurboComboVisibility();
+                    Notifier.showToast(GameActivity.this, R.string.toast_gamepadDisconnectedShowTouch);
+                }
+            }
+
+            @Override
+            public void onInputDeviceChanged(int deviceId) {
+                // No-op
+            }
+        };
+        mInputManager.registerInputDeviceListener(mInputDeviceListener, mHandler);
+    }
+
+    private void startPlaytimeTimer() {
+        if (mPlayActiveStartMs == 0L) {
+            mPlayActiveStartMs = android.os.SystemClock.elapsedRealtime();
+        }
+    }
+
+    private void pausePlaytimeTimer() {
+        if (mPlayActiveStartMs > 0L) {
+            long elapsed = android.os.SystemClock.elapsedRealtime() - mPlayActiveStartMs;
+            if (elapsed > 0L) {
+                mAccumulatedPlayMs += elapsed;
+            }
+            mPlayActiveStartMs = 0L;
+        }
+    }
+
+    private void flushPlaytimeAsync() {
+        final long deltaSeconds = mAccumulatedPlayMs / 1000L;
+        if (deltaSeconds <= 0L || TextUtils.isEmpty(mRomMd5)) {
+            return;
+        }
+        mAccumulatedPlayMs -= (deltaSeconds * 1000L);
+        final Context appCtx = getApplicationContext();
+        final String md5 = mRomMd5;
+        Thread t = new Thread(() -> LibraryMetadataStore.addPlayTime(appCtx, md5, deltaSeconds), "FlushPlaytime");
+        t.setDaemon(true);
+        t.start();
     }
 }

@@ -12,6 +12,16 @@
         android:title="@string/actionStart_title"
         android:titleCondensed="@string/actionStart_summary"/>
     <item
+        android:id="@+id/menuItem_toggleFavorite"
+        android:icon="@drawable/ic_about"
+        android:title="@string/actionFavoriteAdd_title"
+        android:titleCondensed="@string/actionFavorite_summary"/>
+    <item
+        android:id="@+id/menuItem_presetWizard"
+        android:icon="@drawable/ic_circuit"
+        android:title="@string/actionPresetWizard_title"
+        android:titleCondensed="@string/actionPresetWizard_summary"/>
+    <item
         android:id="@+id/menuItem_connectNetplayServer"
         android:icon="@drawable/ic_users"
         android:title="@string/actionConnectNetplay_title"

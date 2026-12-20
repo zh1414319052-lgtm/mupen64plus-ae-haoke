@@ -1,6 +1,7 @@
 package paulscode.android.mupen64plusae;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -90,17 +91,13 @@ public class ScanRomsActivity extends AppCompatActivity {
                         mPendingAction = null;
                     }
                 } else {
-                    Toast.makeText(this, "Permission not granted", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.scanRomsDialog_permission_not_granted, Toast.LENGTH_SHORT).show();
                 }
             });
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if (TextUtils.isEmpty(LocaleContextWrapper.getLocalCode())) {
-            super.attachBaseContext(newBase);
-        } else {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase, LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -186,7 +183,11 @@ public class ScanRomsActivity extends AppCompatActivity {
                 Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
         );
         intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
-        mLaunchFolderPicker.launch(intent);
+        try {
+            mLaunchFolderPicker.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.scanRomsDialog_picker_unavailable, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void startLegacyFilePicker() {
@@ -204,7 +205,11 @@ public class ScanRomsActivity extends AppCompatActivity {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION |
                 Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
-        mLaunchFilePicker.launch(intent);
+        try {
+            mLaunchFilePicker.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.scanRomsDialog_picker_unavailable, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void handleSafFileResult(@NonNull Intent data, boolean isFile)
@@ -268,10 +273,19 @@ public class ScanRomsActivity extends AppCompatActivity {
                     .setTitle(R.string.scanRomsDialog_storage_permission_title)
                     .setMessage(R.string.scanRomsDialog_storage_permission_message)
                     .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                        Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                        intent.setData(Uri.parse("package:" + getPackageName()));
                         mPendingAction = onGranted;
-                        mManageStorageLauncher.launch(intent);
+                        try {
+                            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                            intent.setData(Uri.parse("package:" + getPackageName()));
+                            mManageStorageLauncher.launch(intent);
+                        } catch (ActivityNotFoundException e) {
+                            try {
+                                Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                                mManageStorageLauncher.launch(fallback);
+                            } catch (ActivityNotFoundException ex) {
+                                Toast.makeText(this, R.string.scanRomsDialog_picker_unavailable, Toast.LENGTH_LONG).show();
+                            }
+                        }
                     })
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();

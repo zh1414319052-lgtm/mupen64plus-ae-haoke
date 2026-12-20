@@ -15,10 +15,11 @@
     <!-- Locales -->
     <string-array name="localeOverride_values" translatable="false">
         <item></item>
-        <item>ca</item>
-        <item>de</item>
+        <item>zh_CN</item>
         <item>en</item>
         <item>en_GB</item>
+        <item>ca</item>
+        <item>de</item>
         <item>es</item>
         <item>fr</item>
         <item>gl</item>
@@ -1366,5 +1367,35 @@
         <item>33</item>
         <item>34</item>
     </string-array>
+
+    <!-- Retro 4:3 Bezel Overlay Styles -->
+    <string-array name="retroBezelStyle_entries" translatable="false">
+        <item>@string/retroBezelStyle_entryNone</item>
+        <item>@string/retroBezelStyle_entryClassicDark</item>
+        <item>@string/retroBezelStyle_entryRetroN64</item>
+        <item>@string/retroBezelStyle_entryCrtCabinet</item>
+    </string-array>
+    <string-array name="retroBezelStyle_values" translatable="false">
+        <item>none</item>
+        <item>classic_dark</item>
+        <item>retro_n64</item>
+        <item>crt_cabinet</item>
+    </string-array>
+    <string name="retroBezelStyle_default" translatable="false">none</string>
+
+    <!-- Touchscreen Combo Macro Presets -->
+    <string-array name="touchscreenComboPreset_entries" translatable="false">
+        <item>@string/touchscreenComboPreset_entryAB</item>
+        <item>@string/touchscreenComboPreset_entryZA</item>
+        <item>@string/touchscreenComboPreset_entryZR</item>
+        <item>@string/touchscreenComboPreset_entryLR</item>
+    </string-array>
+    <string-array name="touchscreenComboPreset_values" translatable="false">
+        <item>ab</item>
+        <item>za</item>
+        <item>zr</item>
+        <item>lr</item>
+    </string-array>
+    <string name="touchscreenComboPreset_default" translatable="false">ab</string>
 
 </resources>

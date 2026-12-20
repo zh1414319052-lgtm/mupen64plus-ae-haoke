@@ -23,9 +23,21 @@ android {
     defaultConfig {
         applicationId = "org.mupen64plusae.v3.alpha"
     }
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("HAOKE_RELEASE_KEYSTORE")
+            if (ksPath != null && !ksPath.trim().isEmpty()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("HAOKE_RELEASE_STORE_PASS")
+                keyAlias System.getenv("HAOKE_RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("HAOKE_RELEASE_KEY_PASS")
+            }
+        }
+    }
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            def ksPath = System.getenv("HAOKE_RELEASE_KEYSTORE")
+            signingConfig = (ksPath != null && !ksPath.trim().isEmpty()) ? signingConfigs.release : null
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             ndk {
@@ -36,6 +48,7 @@ android {
             minifyEnabled false
             jniDebuggable true
             applicationIdSuffix ".debug"
+            versionNameSuffix "-qa"
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             ndk {
                 debugSymbolLevel = 'FULL'
@@ -142,6 +155,7 @@ dependencies {
     }
     implementation 'net.java.dev.jna:jna:5.17.0@aar'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
     implementation project(':ae-bridge')
     implementation project(':miniupnp-bridge')
     implementation project(':mupen64plus-audio-android')

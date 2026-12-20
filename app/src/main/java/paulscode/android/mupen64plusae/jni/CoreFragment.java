@@ -612,6 +612,39 @@ public class CoreFragment extends Fragment implements CoreServiceListener, CoreS
         }
     }
 
+    public void selectAndSaveSlot(int slot)
+    {
+        if (mCoreService != null) {
+            mCoreService.setSlot(slot);
+            if (mViewModel != null && mViewModel.mGamePrefs != null) {
+                mViewModel.mGamePrefs.putCurrentSlot(mCoreService.getSlot());
+            }
+            saveSlot();
+        }
+    }
+
+    public void selectAndLoadSlot(int slot)
+    {
+        if (mCoreService != null) {
+            mCoreService.setSlot(slot);
+            if (mViewModel != null && mViewModel.mGamePrefs != null) {
+                mViewModel.mGamePrefs.putCurrentSlot(mCoreService.getSlot());
+            }
+            loadSlot();
+        }
+    }
+
+    public void loadStateFile(File file)
+    {
+        if (file == null || !file.exists() || !mViewModel.mIsRunning) {
+            return;
+        }
+        loadState(file);
+        if (mCoreEventListener != null) {
+            mCoreEventListener.onSaveLoad();
+        }
+    }
+
     public void loadSlot()
     {
         Log.i(TAG, "loadSlot");

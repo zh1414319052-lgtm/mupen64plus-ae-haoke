@@ -111,9 +111,12 @@
     <string name="profile_name_must_be_unique">Name must be unique</string>
     <string name="profile_manage_profiles">Manage profiles</string>
 
+    <!-- App Display Name -->
+    <string name="app_name">Mupen64Plus AE</string>
+
     <!-- Popup Dialogs -->
     <string name="popup_faq">Mupen64Plus AE is developed and maintained by volunteers.<small>\n\nTo fix graphical glitches, try changing the <i>video plugin</i>.\n\nTo fix lag, try changing the <i>video frameskip</i> setting or the <i>video plugin</i>.\n\nFor unplayable ROMS, try unzipping the ROM first or trying a different version of the ROM.\n\nFor touchscreen control issues, try changing the <i>button scale</i> or <i>button layout</i>.\n\nFor other issues, or if you\'re still stuck, please click the <i>FAQ</i> button below.  For non-game-specific bugs, click the <i>Report bug</i> button below.  We respond to the vast majority of posts within 24 hours.  Honest.\n\n</small>Thank you for helping us improve the app!</string>
-    <string name="popup_version">Version: %1$s\nVersion code: %2$d</string>
+    <string name="popup_version">Version: %1$s\nVersion code: %2$d\n\nCommunity-enhanced build based on the open-source Mupen64Plus AE project (GNU GPL v3.0).\nUpstream: https://github.com/mupen64plus-ae/mupen64plus-ae\nAuthors: Paul Lamb, Francisco Zurita &amp; Mupen64Plus AE contributors.</string>
 
     <!-- Lists -->
     <string name="listItem_edit">Edit</string>
@@ -1035,5 +1038,233 @@
     <string name="actionOpenMenu">Open main menu</string>
     <string name="actionSearchRoms">Search ROMs</string>
 
+    <!-- Haoke Community Optimization -->
+    <string name="menuItem_haokeTools">Haoke Tools</string>
+    <string name="toast_browserUnavailable">No browser available to open this link.</string>
+    <string name="toast_shaderCacheCleared">Shader cache cleared.</string>
+    <string name="assetExtractor_notifications_optional">Notification permission was denied. The app will continue without status bar notifications.</string>
+    <string name="scanRomsDialog_permission_not_granted">Permission not granted</string>
+    <string name="scanRomsDialog_picker_unavailable">No system file picker available on this device.</string>
+    <string name="deleteTextures_selectFirst">Please select a texture pack first.</string>
+    <string name="logcat_loading">Loading logs&#8230;</string>
+    <string name="gallery_unknownFile">Unknown file</string>
+
+    <!-- RetroAchievements Runtime Messages -->
+    <string name="ra_achievement_unlocked_header">Achievement Unlocked!</string>
+    <string name="ra_achievement_unofficial_unlocked_header">Unofficial Achievement Unlocked!</string>
+    <string name="ra_achievement_unlocked_body">%1$s\n%2$s (%3$d pts)\n%4$s</string>
+    <string name="ra_achievement_points_format">%1$s (%2$d pts)</string>
+    <string name="ra_game_mastered">Mastered!</string>
+    <string name="ra_game_completed">Completed!</string>
+    <string name="ra_game_completed_toast">%1$s: %2$s\nAll achievements unlocked!</string>
+    <string name="ra_game_loaded_banner">RetroAchievements\n%1$s\n%2$d/%3$d achievements</string>
+    <string name="ra_game_loaded_unsupported">(%1$d won\'t trigger)</string>
+    <string name="ra_login_softcore_toast">RetroAchievements: Logged in as %1$s (%2$d softcore pts)</string>
+    <string name="ra_server_error_toast">RetroAchievements error: %1$s</string>
+    <string name="ra_leaderboard_scoreboard_toast">Score: %1$s  |  Best: %2$s\nRank #%3$d of %4$d</string>
+    <string name="ra_leaderboard_started_toast">Leaderboard: %1$s</string>
+    <string name="ra_leaderboard_submitted_toast">Score submitted: %1$s\n%2$s</string>
+
+    <!-- Built-in Profile Localized Names and Descriptions -->
+    <string name="builtinProfile_touch_analog_name">Analog</string>
+    <string name="builtinProfile_touch_analog_comment">All controls except D-pad</string>
+    <string name="builtinProfile_touch_digital_name">Digital</string>
+    <string name="builtinProfile_touch_digital_comment">All controls except analog stick and Z-trigger</string>
+    <string name="builtinProfile_touch_everything_name">Everything</string>
+    <string name="builtinProfile_touch_everything_comment">All controls</string>
+    <string name="builtinProfile_emu_glide64_accurate_name">Glide64-Accurate</string>
+    <string name="builtinProfile_emu_glide64_accurate_comment">Glide64 video with recommended settings for quality</string>
+    <string name="builtinProfile_emu_glide64_fast_name">Glide64-Fast</string>
+    <string name="builtinProfile_emu_glide64_fast_comment">Glide64 video with recommended settings for speed</string>
+    <string name="builtinProfile_emu_gliden64_fast_name">GlideN64-Fast</string>
+    <string name="builtinProfile_emu_gliden64_fast_comment">GLideN64 video with recommended settings for low-end devices and hi-res texture support</string>
+    <string name="builtinProfile_emu_gliden64_medium_name">GlideN64-Medium</string>
+    <string name="builtinProfile_emu_gliden64_medium_comment">GLideN64 video with recommended settings for mid-range devices and hi-res texture support</string>
+    <string name="builtinProfile_emu_gliden64_accurate_name">GlideN64-Accurate</string>
+    <string name="builtinProfile_emu_gliden64_accurate_comment">GLideN64 video with recommended settings for high-end devices and hi-res texture support</string>
+    <string name="builtinProfile_emu_gliden64_very_accurate_name">GlideN64-Very-Accurate</string>
+    <string name="builtinProfile_emu_gliden64_very_accurate_comment">GLideN64 video with recommended settings for very-high-end devices and hi-res texture support</string>
+    <string name="builtinProfile_emu_gln64_accurate_name">Gln64-Accurate</string>
+    <string name="builtinProfile_emu_gln64_accurate_comment">Gln64 video with recommended settings for quality</string>
+    <string name="builtinProfile_emu_gln64_fast_name">Gln64-Fast</string>
+    <string name="builtinProfile_emu_gln64_fast_comment">Gln64 video with recommended settings for speed</string>
+    <string name="builtinProfile_emu_rice_accurate_name">Rice-Accurate</string>
+    <string name="builtinProfile_emu_rice_accurate_comment">Rice video with recommended settings for quality</string>
+    <string name="builtinProfile_emu_rice_fast_name">Rice-Fast</string>
+    <string name="builtinProfile_emu_rice_fast_comment">Rice video with recommended settings for speed</string>
+    <string name="builtinProfile_emu_software_name">Software-Renderer</string>
+    <string name="builtinProfile_emu_software_comment">Angrylion software renderer. This is the most accurate mode.</string>
+    <string name="builtinProfile_emu_parallel_name">Parallel</string>
+    <string name="builtinProfile_emu_parallel_comment">Parallel Vulkan renderer, works on compatible devices.</string>
+    <string name="builtinProfile_ctrl_android_gamepad_name">Android Gamepad</string>
+    <string name="builtinProfile_ctrl_android_gamepad_comment">Standard Android Bluetooth / USB gamepad</string>
+    <string name="builtinProfile_ctrl_n64_retrobit_name">N64 Retrobit</string>
+    <string name="builtinProfile_ctrl_n64_retrobit_comment">N64 Retrobit / 8BitDo controller</string>
+    <string name="builtinProfile_ctrl_n64_switch_name">Nintendo 64 (Switch)</string>
+    <string name="builtinProfile_ctrl_n64_switch_comment">Nintendo 64 Switch Online controller</string>
+    <string name="builtinProfile_ctrl_sn30_pro_name">SN30 Pro/SN30 Pro+</string>
+    <string name="builtinProfile_ctrl_sn30_pro_comment">8BitDo SN30 Pro / SN30 Pro+ controllers</string>
+    <string name="builtinProfile_ctrl_usb_n64_name">USB N64 Adapter</string>
+    <string name="builtinProfile_ctrl_usb_n64_comment">Raphnet, Mayflash, and HuiJia USB adapters</string>
+    <string name="builtinProfile_ctrl_usb_raphnet_v3_name">USB N64 Adapter (raphnet V3)</string>
+    <string name="builtinProfile_ctrl_usb_raphnet_v3_comment">raphnet-tech GC/N64 and N64 to USB adapters, version 3</string>
+    <string name="builtinProfile_ctrl_xbox_name">Xbox</string>
+    <string name="builtinProfile_ctrl_xbox_comment">Xbox 360 and XInput-compatible controllers</string>
+
+    <!-- Round 2 Feature Additions: Chinese Titles, Favorites, Playtime, Onboarding -->
+    <string name="showChineseRomTitles_title">Show Chinese game titles</string>
+    <string name="showChineseRomTitles_summary">Display classic N64 Chinese titles when using Chinese language, and enable Chinese title search</string>
+    <string name="galleryFavorites">Favorites</string>
+    <string name="filterChip_all">All (%1$d)</string>
+    <string name="filterChip_favorites">Favorites (%1$d)</string>
+    <string name="filterChip_recent">Recent (%1$d)</string>
+    <string name="actionFavoriteAdd_title">Add to favorites</string>
+    <string name="actionFavoriteRemove_title">Remove from favorites</string>
+    <string name="actionFavorite_summary">Pin this game to the Favorites filter</string>
+    <string name="toast_favoriteAdded">Added to favorites</string>
+    <string name="toast_favoriteRemoved">Removed from favorites</string>
+    <string name="badge_favorited">★ Favorited</string>
+    <string name="playtime_lessThanMinute">Played &lt; 1m</string>
+    <string name="playtime_minutesOnly">Played %1$dm</string>
+    <string name="playtime_hoursMinutes">Played %1$dh %2$dm</string>
+    <string name="onboarding_title">Ready to play N64 classics</string>
+    <string name="onboarding_subtitle">Scan a folder containing N64 ROMs (.z64, .n64, .v64, .zip) to build your library, or restore an existing backup.</string>
+    <string name="onboarding_scanRoms">Scan ROM folder</string>
+    <string name="onboarding_touchProfiles">Customize touch layout</string>
+    <string name="onboarding_backupRestore">Import / Export backup</string>
+    <string name="gallery_emptyFiltered">No games match the current filter</string>
+    <string name="gallery_emptySearch">No games found matching \"%1$s\"</string>
+    <string name="gallery_emptyFavorites">No favorite games yet. Tap a game to add it to Favorites.</string>
+    <string name="gallery_emptyRecent">No recently played games yet.</string>
+    <string name="gallery_clearFilterAction">Show all games</string>
+
+    <!-- Scene Preset Wizard -->
+    <string name="actionPresetWizard_title">Scene preset wizard</string>
+    <string name="actionPresetWizard_summary">One-tap performance or visual accuracy presets for this game</string>
+    <string name="presetWizard_dialogTitle">Choose a preset</string>
+    <string name="presetWizard_currentHeader">%1$s · Current: %2$s</string>
+    <string name="presetWizard_currentDefault">Global default</string>
+    <string name="presetWizard_fast_title">Performance First (Anti-Lag)</string>
+    <string name="presetWizard_fast_desc">Uses GLideN64-Fast at 480p. Recommended for older phones or heavy games with frame drops.</string>
+    <string name="presetWizard_balanced_title">Balanced Quality (Recommended)</string>
+    <string name="presetWizard_balanced_desc">Uses GLideN64-Medium. Crisp visuals with smooth frame rate for most everyday devices.</string>
+    <string name="presetWizard_accurate_title">High Accuracy (Fix Glitches)</string>
+    <string name="presetWizard_accurate_desc">Uses GLideN64-Accurate to resolve flickering shadows, missing effects, or framebuffer glitches.</string>
+    <string name="presetWizard_compat_title">Classic Compatibility (Glide64)</string>
+    <string name="presetWizard_compat_desc">Uses Glide64-Accurate. Helpful for 2D menus or older titles that behave better on Glide64.</string>
+    <string name="presetWizard_software_title">Software Renderer (Max Accuracy)</string>
+    <string name="presetWizard_software_desc">Uses Angrylion software rendering for pixel-exact compatibility (requires a fast CPU).</string>
+    <string name="presetWizard_reset_title">Reset to Global Default</string>
+    <string name="presetWizard_reset_desc">Clear per-game video profile and resolution overrides.</string>
+    <string name="presetWizard_appliedToast">Applied preset: %1$s</string>
+
+    <!-- Visual Save-Slot Manager -->
+    <string name="menuItem_saveManager">Visual save slots</string>
+    <string name="saveManager_title">Save-State Manager</string>
+    <string name="saveManager_tabSlots">Manual Slots (0–9)</string>
+    <string name="saveManager_tabAutoSaves">Auto-Saves</string>
+    <string name="saveManager_slotTitle">Slot #%1$d</string>
+    <string name="saveManager_activeTag">Active</string>
+    <string name="saveManager_emptySlot">Empty · Tap to save</string>
+    <string name="saveManager_noAutoSaves">No auto-saves found for this game yet.</string>
+    <string name="saveManager_actionLoad">Load state</string>
+    <string name="saveManager_actionOverwriteSave">Overwrite save</string>
+    <string name="saveManager_actionEditNote">Edit note</string>
+    <string name="saveManager_actionDelete">Delete state</string>
+    <string name="saveManager_confirmOverwrite">Overwrite existing save in Slot #%1$d?</string>
+    <string name="saveManager_confirmDelete">Delete save data and thumbnail in Slot #%1$d?</string>
+    <string name="saveManager_noteHint">e.g. Before Water Temple boss</string>
+    <string name="saveManager_deletedToast">Save slot deleted</string>
+
+    <!-- One-Click Full ZIP Backup & Restore -->
+    <string name="importExportActivity_fullBackupCategory">One-Click Full Backup (ZIP)</string>
+    <string name="importExportActivity_folderBackupCategory">Legacy Folder Import / Export</string>
+    <string name="importExportActivity_fullBackupZip">Full backup to single ZIP</string>
+    <string name="importExportActivity_fullBackupZipSummary">Pack all saves, slot thumbnails, profiles, cheats, favorites, playtime, and settings</string>
+    <string name="importExportActivity_fullRestoreZip">Full restore from ZIP</string>
+    <string name="importExportActivity_fullRestoreZipSummary">Restore saves, profiles, and settings from a backup ZIP (merge or overwrite)</string>
+    <string name="fullBackup_exportingProgress">Creating full backup ZIP, please wait…</string>
+    <string name="fullBackup_importingProgress">Restoring backup ZIP, please wait…</string>
+    <string name="fullBackup_exportSuccessTitle">Backup Complete</string>
+    <string name="fullBackup_exportSuccessMessage">Successfully packed %1$d files into the backup ZIP.</string>
+    <string name="fullBackup_exportFailedMessage">Failed to create backup ZIP: %1$s</string>
+    <string name="fullBackup_restoreModeTitle">Choose Restore Mode</string>
+    <string name="fullBackup_restoreModeMerge">Merge (keep existing files, add missing ones)</string>
+    <string name="fullBackup_restoreModeOverwrite">Overwrite (replace existing saves &amp; profiles)</string>
+    <string name="fullBackup_importSuccessTitle">Restore Complete</string>
+    <string name="fullBackup_importSuccessMessage">Restored %1$d files (%2$d existing files kept).</string>
+    <string name="fullBackup_importFailedMessage">Failed to restore backup ZIP: %1$s</string>
+    <string name="fullBackup_failedTitle">Operation Failed</string>
+    <string name="toast_noFileManagerFound">No compatible file manager found on this device</string>
+
+    <!-- Touchscreen Enhancements, Editor Helpers, Turbo/Combo, Gamepad Auto-Hide -->
+    <string name="touchscreenProfilePortrait_title">Portrait touchscreen profile</string>
+    <string name="touchscreenProfilePortrait_summary">Optional separate touch layout used only in portrait orientation</string>
+    <string name="touchscreenProfilePortrait_followDefault">Follow default / landscape profile</string>
+    <string name="touchscreenAutoHideOnGamepad_title">Auto-hide touch controls on gamepad</string>
+    <string name="touchscreenAutoHideOnGamepad_summary">Automatically hide virtual buttons when a Bluetooth/USB controller is connected</string>
+    <string name="touchscreenTurboCombo_title">Floating Turbo &amp; Combo buttons</string>
+    <string name="touchscreenTurboCombo_summary">Show compact Turbo (rapid-fire) and Combo macro pills during gameplay</string>
+    <string name="touchscreenComboPreset_title">Default combo macro</string>
+    <string name="touchscreenComboPreset_entryAB">A + B</string>
+    <string name="touchscreenComboPreset_entryZA">Z + A</string>
+    <string name="touchscreenComboPreset_entryZR">Z + R</string>
+    <string name="touchscreenComboPreset_entryLR">L + R</string>
+    <string name="touchEditor_snap" formatted="false">Grid 5%</string>
+    <string name="touchEditor_undo">Undo</string>
+    <string name="touchEditor_reset">Reset</string>
+    <string name="touchEditor_menu">Menu</string>
+    <string name="touchEditor_gridSnapOn" formatted="false">5% grid snap &amp; symmetry guides enabled</string>
+    <string name="touchEditor_gridSnapOff">Grid snap disabled</string>
+    <string name="touchEditor_undone">Undid last layout change</string>
+    <string name="touchEditor_resetConfirm">Reset all button positions in this layout back to default?</string>
+    <string name="touchEditor_resetDone">Layout reset to default</string>
+    <string name="turboCombo_turbo">TURBO</string>
+    <string name="turboCombo_turboOn">TURBO ON</string>
+    <string name="turboCombo_turboOnToast">Turbo rapid-fire ON (A/B/Z/L/R)</string>
+    <string name="turboCombo_turboOffToast">Turbo rapid-fire OFF</string>
+    <string name="turboCombo_presetChangedToast">Combo macro switched to %1$s</string>
+    <string name="toast_gamepadConnectedHideTouch">Physical gamepad detected — touch controls hidden</string>
+    <string name="toast_gamepadDisconnectedShowTouch">Gamepad disconnected — touch controls restored</string>
+
+    <!-- In-Game Quick HUD & Retro 4:3 Bezel -->
+    <string name="showInGameQuickHud_title">In-game floating Quick HUD</string>
+    <string name="showInGameQuickHud_summary">Show a collapsible mini bar for fast-forward, quick save/load, and visual slot manager</string>
+    <string name="retroBezelStyle_title">4:3 Retro bezel frame</string>
+    <string name="retroBezelStyle_entryNone">Off (pure black bars)</string>
+    <string name="retroBezelStyle_entryClassicDark">Classic obsidian frame</string>
+    <string name="retroBezelStyle_entryRetroN64">Retro N64 four-color frame</string>
+    <string name="retroBezelStyle_entryCrtCabinet">CRT arcade cabinet frame</string>
+    <string name="quickHud_ff">FF</string>
+    <string name="quickHud_ffOn">FF ON</string>
+    <string name="quickHud_save">Save</string>
+    <string name="quickHud_load">Load</string>
+    <string name="quickHud_slotsShort">Slots</string>
+    <string name="quickHud_slotBadge">#%1$d</string>
+    <string name="menuItem_toggleQuickHud">Toggle Quick HUD</string>
+    <string name="menuItem_showQuickHud">Show Quick HUD</string>
+    <string name="menuItem_hideQuickHud">Hide Quick HUD</string>
+    <string name="menuItem_toggleTouchControls">Toggle touch controls</string>
+    <string name="menuItem_showTouchControls">Show touch controls</string>
+    <string name="menuItem_hideTouchControls">Hide touch controls</string>
+    <string name="menuItem_toggleTurboCombo">Turbo &amp; Combo bar</string>
+    <string name="menuItem_showTurboCombo">Show Turbo &amp; Combo bar</string>
+    <string name="menuItem_hideTurboCombo">Hide Turbo &amp; Combo bar</string>
+
+    <!-- Style B UI, Haoke Signed Updates & Open-Source Attribution -->
+    <string name="fab_scanRomsPill">+ Scan ROMs</string>
+    <string name="drawer_brandSubtitle">Mupen64Plus AE · Haoke Edition</string>
+    <string name="menuItem_checkHaokeUpdate">Check for Haoke updates</string>
+    <string name="menuItem_openSourceLicense">Open-Source License &amp; Source</string>
+    <string name="popup_openSourceNotice">Mupen64Plus AE — Haoke Optimized Edition (%1$s)\n\nThis release is a modified community optimization based on upstream Mupen64Plus AE (https://github.com/mupen64plus-ae/mupen64plus-ae), Copyright (C) Paul Lamb and Mupen64Plus AE contributors. It is NOT an official upstream release.\n\nLicense: GNU General Public License v3.0 or later (GPL-3.0-or-later).\n\nCorresponding Modified Source Code:\nhttps://github.com/zh1414319052-lgtm/mupen64plus-ae-haoke\n\nHaoke Software Entry:\nhttps://www.haoke.org/software/17206ee05ed71169\n\nThird-Party Components:\n• Mupen64Plus core &amp; plugins (GPL-2.0 / GPL-3.0)\n• AndroidX &amp; Material Components (Apache-2.0)\n• Apache Commons Lang/Text/IO/Compress (Apache-2.0), XZ for Java (Public Domain), JNA (LGPL-2.1/Apache-2.0)\n• Design reference typography: Noto Sans SC (SIL OFL 1.1)\n\nProvided AS IS without warranty of any kind. Update checks query https://www.haoke.org with Ed25519 signature verification; no ads, accounts, or telemetry are collected.</string>
+    <string name="haokeUpdate_checking">Checking for Haoke updates…</string>
+    <string name="haokeUpdate_upToDate">You are already on the latest Haoke edition.</string>
+    <string name="haokeUpdate_checkFailed">Unable to verify updates right now. Please try again later.</string>
+    <string name="haokeUpdate_dialogTitle">New Haoke Edition Available</string>
+    <string name="haokeUpdate_versionLine">Latest version: %1$s</string>
+    <string name="haokeUpdate_actionOpenPage">Open Download Page</string>
+    <string name="haokeUpdate_actionLater">Later</string>
+    <string name="haokeUpdate_actionIgnore">Ignore this version</string>
+    <string name="haokeUpdate_openFailed">Unable to open the download page in browser.</string>
 
 </resources>

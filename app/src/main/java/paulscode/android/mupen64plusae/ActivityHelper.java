@@ -58,6 +58,7 @@ import paulscode.android.mupen64plusae.task.CopyToSdService;
 import paulscode.android.mupen64plusae.task.DeleteFilesService;
 import paulscode.android.mupen64plusae.task.ExtractTexturesService;
 import paulscode.android.mupen64plusae.util.LogcatActivity;
+import paulscode.android.mupen64plusae.util.Notifier;
 
 import static android.content.Context.ACTIVITY_SERVICE;
 
@@ -131,11 +132,14 @@ public class ActivityHelper
     {
         try
         {
-            context.startActivity( new Intent( Intent.ACTION_VIEW, uri ) );
+            Intent intent = new Intent( Intent.ACTION_VIEW, uri );
+            intent.addCategory( Intent.CATEGORY_BROWSABLE );
+            context.startActivity( intent );
         }
         catch(java.lang.SecurityException|ActivityNotFoundException e)
         {
-            Log.e("ActivityHelper", "Failed to launch link to due exception: " + e);
+            Log.e("ActivityHelper", "Failed to launch link due to exception: " + e);
+            Notifier.showToast( context, R.string.toast_browserUnavailable );
         }
     }
     

@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.Set;
 
@@ -309,7 +310,7 @@ public class ConfigFile
      */
     public synchronized Set<String> keySet()
     {
-        return mConfigMap.keySet();
+        return new LinkedHashSet<>(mConfigMap.keySet());
     }
     
     /**

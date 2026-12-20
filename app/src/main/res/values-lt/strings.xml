@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>getView().findViewById
+<resources>
+    <string name="app_name">Mupen64Plus AE</string>getView().findViewById
     <string name="actionCheatEditor_summary">Pridėti, keisti ir ištrinti tinkintus kodus</string>
     <string name="actionCheatEditor_title">Įgalinti kodus</string>
     <string name="actionReloadAssets_summary">Neliečia naudotojo nustatymų, ROM, žaidimų išsaugojim ir kitų duomenų</string>

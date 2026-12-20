@@ -41,11 +41,7 @@ public class RetroAchievementsPrefsActivity extends AppCompatPreferenceActivity
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if (TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-            super.attachBaseContext(newBase);
-        else
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,
-                    LocaleContextWrapper.getLocalCode()));
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -102,6 +98,10 @@ public class RetroAchievementsPrefsActivity extends AppCompatPreferenceActivity
     protected void onPause() {
         super.onPause();
         mPrefs.unregisterOnSharedPreferenceChangeListener(this);
+        // Never leave a plaintext password persisted on disk when leaving settings
+        if (!TextUtils.isEmpty(mPrefs.getString("retroAchievementsPassword", ""))) {
+            mPrefs.edit().putString("retroAchievementsPassword", "").apply();
+        }
     }
 
     @Override
@@ -138,17 +138,23 @@ public class RetroAchievementsPrefsActivity extends AppCompatPreferenceActivity
             return;
         }
 
+        // Clear password from SharedPreferences immediately so it is never left on disk if login fails
+        mPrefs.edit().putString("retroAchievementsPassword", "").apply();
+        if (mPasswordPref instanceof EditTextPreference) {
+            ((EditTextPreference) mPasswordPref).setText("");
+        }
+
         Toast.makeText(this, R.string.retroAchievementsLogin_loggingIn,
                 Toast.LENGTH_SHORT).show();
 
         new Thread(() -> {
             String token = null;
             String error = null;
+            HttpURLConnection conn = null;
             try {
                 String postBody = "u=" + URLEncoder.encode(username, "UTF-8")
                         + "&p=" + URLEncoder.encode(password, "UTF-8");
-                HttpURLConnection conn =
-                        (HttpURLConnection) new URL(RA_LOGIN_URL).openConnection();
+                conn = (HttpURLConnection) new URL(RA_LOGIN_URL).openConnection();
                 conn.setRequestMethod("POST");
                 conn.setDoOutput(true);
                 conn.setConnectTimeout(10_000);
@@ -158,13 +164,19 @@ public class RetroAchievementsPrefsActivity extends AppCompatPreferenceActivity
                 conn.setRequestProperty("User-Agent", "mupen64plus-ae/RetroAchievements");
                 byte[] bodyBytes = postBody.getBytes(StandardCharsets.UTF_8);
                 conn.setFixedLengthStreamingMode(bodyBytes.length);
-                conn.getOutputStream().write(bodyBytes);
+                try (java.io.OutputStream os = conn.getOutputStream()) {
+                    os.write(bodyBytes);
+                }
 
                 int status = conn.getResponseCode();
-                InputStream is = status < 400
-                        ? conn.getInputStream() : conn.getErrorStream();
-                String body = new String(readAll(is), StandardCharsets.UTF_8);
-                Log.d(TAG, "Login response: " + body);
+                String body = "";
+                try (InputStream is = status < 400
+                        ? conn.getInputStream() : conn.getErrorStream()) {
+                    if (is != null) {
+                        body = new String(readAll(is), StandardCharsets.UTF_8);
+                    }
+                }
+                Log.d(TAG, "Login HTTP status: " + status);
 
                 JSONObject json = new JSONObject(body);
                 if (json.optBoolean("Success")) {
@@ -175,15 +187,22 @@ public class RetroAchievementsPrefsActivity extends AppCompatPreferenceActivity
             } catch (Exception e) {
                 Log.e(TAG, "Login exception", e);
                 error = e.getMessage();
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
             }
 
             final String finalToken = token;
             final String finalError = error;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 if (finalToken != null) {
                     mPrefs.edit()
                             .putString("retroAchievementsToken", finalToken)
-                            .putString("retroAchievementsPassword", "") // clear password
+                            .putString("retroAchievementsPassword", "")
                             .apply();
                     Toast.makeText(this,
                             getString(R.string.retroAchievementsLogin_success, username),
@@ -191,7 +210,8 @@ public class RetroAchievementsPrefsActivity extends AppCompatPreferenceActivity
                     refreshStatus();
                 } else {
                     Toast.makeText(this,
-                            getString(R.string.retroAchievementsLogin_error, finalError),
+                            getString(R.string.retroAchievementsLogin_error,
+                                    finalError != null ? finalError : getString(R.string.retroAchievementsLogin_failed)),
                             Toast.LENGTH_LONG).show();
                 }
             });

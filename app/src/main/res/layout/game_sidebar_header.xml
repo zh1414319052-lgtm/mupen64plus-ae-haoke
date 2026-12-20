@@ -2,15 +2,16 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingBottom="0dip" >
+    android:paddingBottom="10dp">
 
     <LinearLayout
         android:id="@+id/imageLayout"
-        android:layout_width="279dip"
-        android:layout_height="match_parent"
-        android:focusable="false" >
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="12dp"
+        android:focusable="false">
 
         <ImageView
             android:id="@+id/imageArt"
@@ -29,8 +30,25 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:focusable="false"
-        android:padding="5dip"
-        android:text="@string/galleryItemAdapter_dummyText"
-        style="@style/Theme.Mupen64plusaeTheme" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="2dp"
+        android:textColor="?attr/haokeDrawerTextColor"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:text="@string/galleryItemAdapter_dummyText" />
+
+    <TextView
+        android:id="@+id/gameSubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:focusable="false"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="8dp"
+        android:textColor="?attr/haokeDrawerSecondaryTextColor"
+        android:textSize="12sp"
+        android:visibility="gone" />
 
 </LinearLayout>

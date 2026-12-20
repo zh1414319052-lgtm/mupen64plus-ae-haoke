@@ -25,6 +25,7 @@ import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 import paulscode.android.mupen64plusae.util.FileUtil;
 import paulscode.android.mupen64plusae.DeleteFilesFragment.DeleteFilesFinishedListener;
 import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
+import paulscode.android.mupen64plusae.util.Notifier;
 
 public class DeleteTexturesActivity extends AppCompatActivity implements OnItemClickListener, PromptConfirmListener,
         DeleteFilesFinishedListener
@@ -40,14 +41,7 @@ public class DeleteTexturesActivity extends AppCompatActivity implements OnItemC
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
  
     @Override
@@ -89,6 +83,10 @@ public class DeleteTexturesActivity extends AppCompatActivity implements OnItemC
         
         Button deleteButton = findViewById( R.id.buttonDelete );
         deleteButton.setOnClickListener(v -> {
+            if (TextUtils.isEmpty(mCurrentPath)) {
+                Notifier.showToast(DeleteTexturesActivity.this, R.string.deleteTextures_selectFirst);
+                return;
+            }
 
             String title = getString( R.string.confirm_title );
             String message = getString( R.string.confirmClearData_message );
@@ -117,7 +115,7 @@ public class DeleteTexturesActivity extends AppCompatActivity implements OnItemC
     {
         if(id == CLEAR_CONFIRM_DIALOG_ID)
         {
-            if (which == DialogInterface.BUTTON_POSITIVE) {
+            if (which == DialogInterface.BUTTON_POSITIVE && !TextUtils.isEmpty(mCurrentPath)) {
                 ArrayList<String> foldersToDelete = new ArrayList<>();
                 foldersToDelete.add(mCurrentPath);
 
@@ -134,7 +132,7 @@ public class DeleteTexturesActivity extends AppCompatActivity implements OnItemC
         if (!TextUtils.isEmpty(mCurrentPath)) {
             setTitle( new File(mCurrentPath).getName() );
         } else {
-            setTitle("");
+            setTitle(R.string.menuItem_Clear);
         }
 
         // Populate the file list

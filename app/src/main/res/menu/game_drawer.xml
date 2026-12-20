@@ -18,6 +18,10 @@
         android:icon="@drawable/ic_picture"
         android:title="@string/menuItem_screenshot"/>
     <item
+        android:id="@+id/menuItem_save_manager"
+        android:icon="@drawable/ic_save"
+        android:title="@string/menuItem_saveManager" />
+    <item
         android:id="@+id/menuItem_set_slot"
         android:icon="@drawable/ic_storage"
         android:title="@string/menuItem_setSlot">
@@ -32,6 +36,15 @@
         android:icon="@drawable/ic_save"
         android:title="@string/menuItem_slotSave">
     </item>
+    <item
+        android:id="@+id/menuItem_toggle_quick_hud"
+        android:title="@string/menuItem_toggleQuickHud" />
+    <item
+        android:id="@+id/menuItem_toggle_touch_controls"
+        android:title="@string/menuItem_toggleTouchControls" />
+    <item
+        android:id="@+id/menuItem_toggle_turbo_combo"
+        android:title="@string/menuItem_toggleTurboCombo" />
     <item
         android:id="@+id/menuItem_file_load"
         android:title="@string/menuItem_fileLoad">

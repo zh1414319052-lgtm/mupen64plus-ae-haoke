@@ -20,6 +20,8 @@
  */
 package paulscode.android.mupen64plusae.task;
 
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -51,6 +53,11 @@ import paulscode.android.mupen64plusae.dialog.ProgressDialog.OnCancelListener;
 import paulscode.android.mupen64plusae.util.FileUtil;
 
 public class DeleteFilesService extends Service {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
+
     private ArrayList<String> mDeletePath;
     private ArrayList<String> mDeleteFilter;
 

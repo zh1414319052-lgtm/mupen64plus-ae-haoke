@@ -74,9 +74,13 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import android.widget.Button;
+import android.widget.TextView;
+
 import paulscode.android.mupen64plusae.GameSidebar.GameSidebarActionHandler;
 import paulscode.android.mupen64plusae.dialog.ConfirmationDialog;
 import paulscode.android.mupen64plusae.dialog.ConfirmationDialog.PromptConfirmListener;
+import paulscode.android.mupen64plusae.dialog.GamePresetWizardDialog;
 import paulscode.android.mupen64plusae.dialog.LocaleDialog;
 import paulscode.android.mupen64plusae.dialog.Popups;
 import paulscode.android.mupen64plusae.game.GameActivity;
@@ -87,10 +91,13 @@ import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 import paulscode.android.mupen64plusae.task.ExtractAssetsOrCleanupTask;
 import paulscode.android.mupen64plusae.task.GalleryRefreshTask;
 import paulscode.android.mupen64plusae.task.GalleryRefreshTask.GalleryRefreshFinishedListener;
+import paulscode.android.mupen64plusae.task.LoadBitmapTask;
 import paulscode.android.mupen64plusae.task.SyncProgramsJobService;
+import paulscode.android.mupen64plusae.updates.HaokeUpdateManager;
 import paulscode.android.mupen64plusae.util.CountryCode;
 import paulscode.android.mupen64plusae.util.DisplayWrapper;
 import paulscode.android.mupen64plusae.util.FileUtil;
+import paulscode.android.mupen64plusae.util.LibraryMetadataStore;
 import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import paulscode.android.mupen64plusae.util.Notifier;
 
@@ -112,8 +119,13 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
     private static final String STATE_HARDWARE_INFO_POPUP = "STATE_HARDWARE_INFO_POPUP";
     private static final String STATE_SHOW_APP_VERSION_POPUP = "STATE_SHOW_APP_VERSION_POPUP";
     private static final String STATE_FAQ_POPUP = "STATE_FAQ_POPUP";
+    private static final String STATE_FILTER_MODE = "STATE_FILTER_MODE";
     public static final String KEY_IS_LEANBACK = "KEY_IS_LEANBACK";
     public static final String KEY_IS_SHORTCUT = "KEY_IS_SHORTCUT";
+
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_FAVORITES = 1;
+    private static final int FILTER_RECENT = 2;
 
     public static final int REMOVE_FROM_LIBRARY_DIALOG_ID = 1;
     public static final int CLEAR_SHADER_CACHE_DIALOG_ID = 2;
@@ -121,6 +133,7 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
     // App data and user preferences
     private AppData mAppData = null;
     private GlobalPrefs mGlobalPrefs = null;
+    private HaokeUpdateManager mUpdateManager = null;
 
     // Widgets
     private RecyclerView mGridView;
@@ -129,9 +142,16 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
     private GameSidebar mDrawerList;
     private GameSidebar mGameSidebar;
 
-    // Searching
+    // Searching & Filtering
     private SearchView mSearchView;
     private String mSearchQuery = "";
+    private int mFilterMode = FILTER_ALL;
+    private TextView mChipAll;
+    private TextView mChipFavorites;
+    private TextView mChipRecent;
+    private View mEmptyOnboardingCard;
+    private View mEmptyFilteredCard;
+    private TextView mEmptyFilteredText;
 
     // Resizable gallery thumbnails
     public int galleryWidth;
@@ -162,6 +182,11 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
     private ConfigFile mConfig;
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private static final long SEARCH_DEBOUNCE_MS = 200L;
+    private Runnable mPendingSearchRunnable = null;
+    private volatile long mRefreshGeneration = 0L;
+    private LoadBitmapTask mSharedBitmapTask = null;
+    private int mBaseGridBottomPadding = 0;
 
     List<GalleryItem> mItemsCache = new ArrayList<>();
     List<GalleryItem> mAllItems = new ArrayList<>();
@@ -315,14 +340,7 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -351,6 +369,7 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
             mGameStartedExternally = savedInstanceState.getBoolean(STATE_GAME_STARTED_EXTERNALLY);
             mCurrentVisiblePosition = savedInstanceState.getInt(STATE_SCROLL_TO_POSITION);
             mLaunchGameAfterScan = savedInstanceState.getString(STATE_LAUNCH_GAME_AFTER_SCAN);
+            mFilterMode = savedInstanceState.getInt(STATE_FILTER_MODE, FILTER_ALL);
         }
 
         // Get app data and user preferences
@@ -361,26 +380,40 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
         // Lay out the content
         setContentView( R.layout.gallery_activity );
         mGridView = findViewById( R.id.gridview );
+        mBaseGridBottomPadding = mGridView.getPaddingBottom();
+        mSharedBitmapTask = new LoadBitmapTask(this);
 
-        FloatingActionButton floatingActionButton = findViewById(R.id.menuItem_refreshRoms);
+        initFilterAndEmptyViews();
 
-        if (floatingActionButton != null) {
+        View scanPillButton = findViewById(R.id.menuItem_refreshRoms);
+
+        if (scanPillButton != null) {
             mGridView.addOnScrollListener(
                     new RecyclerView.OnScrollListener()
                     {
+                        private boolean pillHidden = false;
+
                         @Override
                         public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState)
                         {
                             super.onScrollStateChanged(recyclerView, newState);
-
-                            if(newState == RecyclerView.SCROLL_STATE_IDLE)
-                            {
-                                floatingActionButton.show();
+                            boolean shouldHide = (newState != RecyclerView.SCROLL_STATE_IDLE);
+                            if (shouldHide == pillHidden) {
+                                return;
                             }
-                            else
-                            {
-                                floatingActionButton.hide();
-                            }
+                            pillHidden = shouldHide;
+                            float animScale = android.provider.Settings.Global.getFloat(
+                                    getContentResolver(),
+                                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+                            long dur = animScale <= 0f ? 0L : 180L;
+                            float dyPx = shouldHide ? 84f * getResources().getDisplayMetrics().density : 0f;
+                            scanPillButton.animate().cancel();
+                            scanPillButton.animate()
+                                    .translationY(dyPx)
+                                    .alpha(shouldHide ? 0f : 1f)
+                                    .setDuration(dur)
+                                    .setInterpolator(new androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                                    .start();
                         }
 
                         @Override
@@ -471,9 +504,9 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
         mDrawerList = findViewById( R.id.drawerNavigation );
         mDrawerList.setMenuResource( R.menu.gallery_drawer );
 
-        // Set up the header image in the navigation drawer
-        mDrawerList.setImage(R.drawable.ouya_icon);
-        mDrawerList.hideTitle();
+        // Set up the Style B tactile brand header in the navigation drawer
+        mDrawerList.useBrandHeader(mAppData.appVersion);
+        mUpdateManager = new HaokeUpdateManager(this);
 
         //Remove touch screen profile configuration if in TV mode
         if(mGlobalPrefs.isBigScreenMode)
@@ -512,14 +545,13 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
         // Don't call the async version otherwise the scroll position is lost
         refreshGrid();
 
-        if(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT )
-        {
-            DisplayWrapper.drawBehindSystemBars(this);
-        }
+        DisplayWrapper.drawBehindSystemBars(this);
 
         CoordinatorLayout coordLayout = findViewById(R.id.coordLayout);
 
         ViewCompat.setOnApplyWindowInsetsListener(coordLayout, (v, insets) -> {
+            androidx.core.graphics.Insets sysInsets = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
 
             Resources r = getResources();
             int margin = (int) TypedValue.applyDimension(
@@ -528,15 +560,25 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
                     r.getDisplayMetrics()
             );
 
-            if (floatingActionButton != null) {
-                CoordinatorLayout.LayoutParams params = (CoordinatorLayout.LayoutParams)floatingActionButton.getLayoutParams();
-                params.bottomMargin = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + margin;
-                floatingActionButton.setLayoutParams(params);
+            if (scanPillButton != null) {
+                CoordinatorLayout.LayoutParams params = (CoordinatorLayout.LayoutParams) scanPillButton.getLayoutParams();
+                params.bottomMargin = sysInsets.bottom + margin;
+                scanPillButton.setLayoutParams(params);
+            }
+
+            if (mGridView != null) {
+                mGridView.setPadding(
+                        mGridView.getPaddingLeft(),
+                        mGridView.getPaddingTop(),
+                        mGridView.getPaddingRight(),
+                        mBaseGridBottomPadding + sysInsets.bottom
+                );
             }
 
             DrawerLayout.LayoutParams params = (DrawerLayout.LayoutParams)coordLayout.getLayoutParams();
-            params.topMargin = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
-            params.rightMargin = insets.getInsets(WindowInsetsCompat.Type.systemBars()).right;
+            params.leftMargin = sysInsets.left;
+            params.topMargin = sysInsets.top;
+            params.rightMargin = sysInsets.right;
             coordLayout.setLayoutParams(params);
 
             return insets;
@@ -581,15 +623,38 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
                     mSearchQuery = "";
                     mSearchView.setQuery( mSearchQuery, true );
                 }
+                else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
             }
         });
 
     }
 
     @Override
+    protected void onDestroy()
+    {
+        super.onDestroy();
+        if (mUpdateManager != null) {
+            mUpdateManager.onDestroy();
+            mUpdateManager = null;
+        }
+        mHandler.removeCallbacksAndMessages(null);
+        if (mSharedBitmapTask != null) {
+            mSharedBitmapTask.Shutdown();
+            mSharedBitmapTask = null;
+        }
+    }
+
+    @Override
     public void onPause() {
         Log.i("GalleryActivity", "onPause");
 
+        if (mUpdateManager != null) {
+            mUpdateManager.onForegroundPaused();
+        }
         super.onPause();
 
         GridLayoutManager layoutManager = (GridLayoutManager)mGridView.getLayoutManager();
@@ -620,8 +685,14 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
 
         // A game that did not exist in the gallery was requested to be searched for
         if (!TextUtils.isEmpty(mScanForGameOnResume)) {
-            mCacheRomInfoFragment.refreshRoms(mScanForGameOnResume, true, true, false, false,
+            final String pathToScan = mScanForGameOnResume;
+            mScanForGameOnResume = "";
+            mCacheRomInfoFragment.refreshRoms(pathToScan, true, true, false, false,
                     true, mAppData, mGlobalPrefs);
+        }
+
+        if (mUpdateManager != null) {
+            mUpdateManager.onForegroundResumed(this);
         }
     }
 
@@ -639,6 +710,7 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
         savedInstanceState.putString(STATE_FILE_TO_DELETE, mPathToDelete);
         savedInstanceState.putInt(STATE_SCROLL_TO_POSITION, mCurrentVisiblePosition);
         savedInstanceState.putString(STATE_LAUNCH_GAME_AFTER_SCAN, mLaunchGameAfterScan);
+        savedInstanceState.putInt(STATE_FILTER_MODE, mFilterMode);
 
         super.onSaveInstanceState( savedInstanceState );
     }
@@ -682,6 +754,20 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
     public void createSearchMenu()
     {
         mSearchView = findViewById(R.id.menuItem_search);
+        if (mSearchView != null) {
+            TextView searchText = mSearchView.findViewById(androidx.appcompat.R.id.search_src_text);
+            if (searchText != null) {
+                searchText.setTextColor(getColor(R.color.haoke_text_primary));
+                searchText.setHintTextColor(getColor(R.color.haoke_text_secondary));
+                searchText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            }
+            android.widget.ImageView closeBtn = mSearchView.findViewById(androidx.appcompat.R.id.search_close_btn);
+            if (closeBtn != null) {
+                androidx.core.widget.ImageViewCompat.setImageTintList(
+                        closeBtn, android.content.res.ColorStateList.valueOf(getColor(R.color.haoke_text_secondary)));
+            }
+            mSearchView.clearFocus();
+        }
         mSearchView.setOnQueryTextListener( new OnQueryTextListener()
         {
             @Override
@@ -694,8 +780,12 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
             public boolean onQueryTextChange( String query )
             {
                 if (!mSearchView.isIconified()) {
-                    mSearchQuery = query;
-                    refreshGridAsync();
+                    mSearchQuery = query != null ? query : "";
+                    if (mPendingSearchRunnable != null) {
+                        mHandler.removeCallbacks(mPendingSearchRunnable);
+                    }
+                    mPendingSearchRunnable = () -> refreshGridAsync(false);
+                    mHandler.postDelayed(mPendingSearchRunnable, SEARCH_DEBOUNCE_MS);
                 }
 
                 return false;
@@ -844,6 +934,19 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
         } else if (item.getItemId() == R.id.menuItem_reportBug) {
             ActivityHelper.launchUri(this, R.string.uri_bugReport);
             return true;
+        } else if (item.getItemId() == R.id.menuItem_checkHaokeUpdate) {
+            if (mDrawerLayout != null && mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+                mDrawerLayout.closeDrawer(GravityCompat.START);
+            }
+            if (mUpdateManager != null) {
+                mUpdateManager.checkManually(this);
+            }
+            return true;
+        } else if (item.getItemId() == R.id.menuItem_openSourceLicense) {
+            final Popups pop = Popups.newInstance(this, Popups.STATE_OPEN_SOURCE_LICENSE_POPUP);
+            final FragmentManager fm = getSupportFragmentManager();
+            pop.show(fm, Popups.STATE_OPEN_SOURCE_LICENSE_POPUP);
+            return true;
         } else if (item.getItemId() == R.id.menuItem_appVersion) {
             final Popups pop = Popups.newInstance(this, STATE_SHOW_APP_VERSION_POPUP);
             final FragmentManager fm = getSupportFragmentManager();
@@ -859,6 +962,9 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
             return true;
         } else if (item.getItemId() == R.id.menuItem_credits) {
             ActivityHelper.launchUri(GalleryActivity.this, R.string.uri_credits);
+            return true;
+        } else if (item.getItemId() == R.id.menuItem_haokeTools) {
+            ActivityHelper.launchUri(GalleryActivity.this, R.string.uri_haokeTools);
             return true;
         } else if (item.getItemId() == R.id.menuItem_localeOverride) {
             final CharSequence title = getText( R.string.menuItem_localeOverride );
@@ -956,6 +1062,17 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
                     item.headerName, item.countryCode.getValue(), item.artPath,
                     item.goodName, item.displayName, true,
                     false, false);
+        } else if (menuItem.getItemId() == R.id.menuItem_toggleFavorite) {
+            boolean nowFav = LibraryMetadataStore.toggleFavorite(this, item.md5);
+            Notifier.showToast(this, nowFav ? R.string.toast_favoriteAdded : R.string.toast_favoriteRemoved);
+            MenuItem favMenu = mGameSidebar.getMenu().findItem(R.id.menuItem_toggleFavorite);
+            if (favMenu != null) {
+                favMenu.setTitle(nowFav ? R.string.actionFavoriteRemove_title : R.string.actionFavoriteAdd_title);
+                mGameSidebar.reload();
+            }
+            refreshGridAsync(false);
+        } else if (menuItem.getItemId() == R.id.menuItem_presetWizard) {
+            GamePresetWizardDialog.show(this, item.md5, item.getPrimaryTitle(), profileName -> {});
         } else if (menuItem.getItemId() == R.id.menuItem_connectNetplayServer) {
             launchGameActivity(item.romUri,
                     item.zipUri,
@@ -1004,7 +1121,15 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
             }
 
             if (id == CLEAR_SHADER_CACHE_DIALOG_ID) {
-                FileUtil.deleteFolder(new File(mGlobalPrefs.shaderCacheDir));
+                final File cacheDir = new File(mGlobalPrefs.shaderCacheDir);
+                new Thread(() -> {
+                    FileUtil.deleteFolder(cacheDir);
+                    mHandler.post(() -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            Notifier.showToast(GalleryActivity.this, R.string.toast_shaderCacheCleared);
+                        }
+                    });
+                }, "ClearShaderCache").start();
             }
         }
     }
@@ -1027,18 +1152,36 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
             mGameSidebar.setImage(null);
         }
 
-        // Set the game title
-        mGameSidebar.setTitle(item.displayName);
-
+        // Set the game title & metadata subtitle
+        mGameSidebar.setTitle(item.getPrimaryTitle());
+        StringBuilder meta = new StringBuilder();
+        if (!TextUtils.isEmpty(item.getSecondaryTitle())) {
+            meta.append(item.getSecondaryTitle());
+        }
+        String played = item.getFormattedPlayTime();
+        if (!TextUtils.isEmpty(played)) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append(played);
+        }
+        if (item.isFavorite) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append(getString(R.string.badge_favorited));
+        }
+        mGameSidebar.setSubtitle(meta.toString());
 
         // Restore the menu
         mGameSidebar.setActionHandler(GalleryActivity.this, R.menu.gallery_game_drawer);
 
+        MenuItem favItem = mGameSidebar.getMenu().findItem(R.id.menuItem_toggleFavorite);
+        if (favItem != null) {
+            favItem.setTitle(item.isFavorite ? R.string.actionFavoriteRemove_title : R.string.actionFavoriteAdd_title);
+        }
+
         if (mAppData.isAndroidTv)
         {
             mGameSidebar.getMenu().removeItem(R.id.menuItem_createShortcut);
-            mGameSidebar.reload();
         }
+        mGameSidebar.reload();
 
         // Open the navigation drawer
         mDrawerLayout.openDrawer(GravityCompat.START);
@@ -1087,16 +1230,31 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
 
     void refreshGridAsync()
     {
+        refreshGridAsync(true);
+    }
+
+    void refreshGridAsync(boolean syncTvChannel)
+    {
         Log.i("GalleryActivity", "refreshGridAsync");
 
         //Reload global prefs
         mAppData = new AppData( this );
         mGlobalPrefs = new GlobalPrefs( this, mAppData );
 
-        GalleryRefreshTask galleryRefreshTask = new GalleryRefreshTask(this, this, mGlobalPrefs, mSearchQuery, mConfig);
+        final long generation = ++mRefreshGeneration;
+        GalleryRefreshTask galleryRefreshTask = new GalleryRefreshTask(
+                (items, allItems, recentItems) -> {
+                    if (generation != mRefreshGeneration) {
+                        return;
+                    }
+                    onGalleryRefreshFinished(items, allItems, recentItems);
+                },
+                this, mGlobalPrefs, mSearchQuery, mConfig);
         galleryRefreshTask.doInBackground();
 
-        SyncProgramsJobService.syncProgramsForChannel(this, mAppData.getChannelId());
+        if (syncTvChannel) {
+            SyncProgramsJobService.syncProgramsForChannel(this, mAppData.getChannelId());
+        }
     }
 
     void reloadCacheAndRefreshGrid()
@@ -1120,18 +1278,47 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
 
     synchronized void refreshGrid(List<GalleryItem> items, List<GalleryItem> recentItems)
     {
-        if( mGlobalPrefs.isRecentShown && TextUtils.isEmpty(mSearchQuery) && recentItems.size() > 0 )
-        {
-            List<GalleryItem> combinedItems = new ArrayList<>();
-
-            combinedItems.add( new GalleryItem( this, getString( R.string.galleryRecentlyPlayed ) ) );
-            combinedItems.addAll( recentItems );
-
-            combinedItems.add( new GalleryItem( this, getString( R.string.galleryLibrary ) ) );
-            combinedItems.addAll( items );
-
-            items = combinedItems;
+        List<GalleryItem> favoriteItems = new ArrayList<>();
+        for (GalleryItem it : items) {
+            if (it != null && !it.isHeading && it.isFavorite) {
+                favoriteItems.add(it);
+            }
         }
+        updateFilterChipUI(items.size(), favoriteItems.size(), recentItems.size());
+
+        List<GalleryItem> displayItems;
+        if (mFilterMode == FILTER_FAVORITES) {
+            displayItems = favoriteItems;
+        } else if (mFilterMode == FILTER_RECENT) {
+            displayItems = new ArrayList<>(recentItems);
+        } else {
+            displayItems = items;
+            if( mGlobalPrefs.isRecentShown && TextUtils.isEmpty(mSearchQuery) && recentItems.size() > 0 )
+            {
+                List<GalleryItem> combinedItems = new ArrayList<>();
+
+                if (favoriteItems.size() > 0) {
+                    combinedItems.add( new GalleryItem( this, getString( R.string.galleryFavorites ) ) );
+                    combinedItems.addAll( favoriteItems );
+                }
+
+                combinedItems.add( new GalleryItem( this, getString( R.string.galleryRecentlyPlayed ) ) );
+                combinedItems.addAll( recentItems );
+
+                combinedItems.add( new GalleryItem( this, getString( R.string.galleryLibrary ) ) );
+                combinedItems.addAll( items );
+
+                displayItems = combinedItems;
+            } else if (TextUtils.isEmpty(mSearchQuery) && favoriteItems.size() > 0) {
+                List<GalleryItem> combinedItems = new ArrayList<>();
+                combinedItems.add( new GalleryItem( this, getString( R.string.galleryFavorites ) ) );
+                combinedItems.addAll( favoriteItems );
+                combinedItems.add( new GalleryItem( this, getString( R.string.galleryLibrary ) ) );
+                combinedItems.addAll( items );
+                displayItems = combinedItems;
+            }
+        }
+        items = displayItems;
 
         // Allow the headings to take up the entire width of the layout
         final List<GalleryItem> finalItems = items;
@@ -1172,7 +1359,7 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
         mGridView.setFocusableInTouchMode(false);
 
         List<GalleryItem> galleryItems = items;
-        mGridView.setAdapter( new GalleryItem.Adapter( this, items ) );
+        mGridView.setAdapter( new GalleryItem.Adapter( this, items, mSharedBitmapTask ) );
 
         if (mSelectedItem != null) {
             // Repopulate the game sidebar
@@ -1184,14 +1371,36 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
             }
         }
 
-        if (mGridView.getAdapter() != null) {
-            mGridView.getAdapter().notifyDataSetChanged();
-        }
-
-        if(galleryItems.size() > 0) {
-            findViewById(R.id.gallery_empty_icon).setVisibility(View.INVISIBLE);
-        } else {
-            findViewById(R.id.gallery_empty_icon).setVisibility(View.VISIBLE);
+        View emptyIcon = findViewById(R.id.gallery_empty_icon);
+        boolean hasAnyLibraryItems = mConfig != null && mConfig.keySet().size() > 1;
+        boolean hasDisplayItems = galleryItems.size() > 0;
+        if (mEmptyOnboardingCard != null && mEmptyFilteredCard != null) {
+            if (hasDisplayItems) {
+                mEmptyOnboardingCard.setVisibility(View.GONE);
+                mEmptyFilteredCard.setVisibility(View.GONE);
+            } else if (!hasAnyLibraryItems && TextUtils.isEmpty(mSearchQuery) && mFilterMode == FILTER_ALL) {
+                mEmptyOnboardingCard.setVisibility(View.VISIBLE);
+                mEmptyFilteredCard.setVisibility(View.GONE);
+            } else {
+                mEmptyOnboardingCard.setVisibility(View.GONE);
+                mEmptyFilteredCard.setVisibility(View.VISIBLE);
+                if (mEmptyFilteredText != null) {
+                    if (!TextUtils.isEmpty(mSearchQuery)) {
+                        mEmptyFilteredText.setText(getString(R.string.gallery_emptySearch, mSearchQuery));
+                    } else if (mFilterMode == FILTER_FAVORITES) {
+                        mEmptyFilteredText.setText(R.string.gallery_emptyFavorites);
+                    } else if (mFilterMode == FILTER_RECENT) {
+                        mEmptyFilteredText.setText(R.string.gallery_emptyRecent);
+                    } else {
+                        mEmptyFilteredText.setText(R.string.gallery_emptyFiltered);
+                    }
+                }
+            }
+            if (emptyIcon != null) {
+                emptyIcon.setVisibility(View.GONE);
+            }
+        } else if (emptyIcon != null) {
+            emptyIcon.setVisibility(hasDisplayItems ? View.INVISIBLE : View.VISIBLE);
         }
 
         if (mGridView.getLayoutManager() != null) {
@@ -1276,5 +1485,99 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
     {
         Intent intent = new Intent(this, ScanRomsActivity.class);
         mLaunchScanRoms.launch(intent);
+    }
+
+    private void initFilterAndEmptyViews()
+    {
+        mChipAll = findViewById(R.id.chipFilterAll);
+        mChipFavorites = findViewById(R.id.chipFilterFavorites);
+        mChipRecent = findViewById(R.id.chipFilterRecent);
+
+        if (mChipAll != null) {
+            mChipAll.setOnClickListener(v -> setFilterMode(FILTER_ALL));
+        }
+        if (mChipFavorites != null) {
+            mChipFavorites.setOnClickListener(v -> setFilterMode(FILTER_FAVORITES));
+        }
+        if (mChipRecent != null) {
+            mChipRecent.setOnClickListener(v -> setFilterMode(FILTER_RECENT));
+        }
+
+        mEmptyOnboardingCard = findViewById(R.id.gallery_empty_onboarding);
+        mEmptyFilteredCard = findViewById(R.id.gallery_empty_filtered);
+        mEmptyFilteredText = findViewById(R.id.gallery_empty_filtered_text);
+
+        Button btnScan = findViewById(R.id.btnOnboardScanRoms);
+        if (btnScan != null) {
+            btnScan.setOnClickListener(v -> onFabRefreshRomsClick(v));
+        }
+        Button btnTouch = findViewById(R.id.btnOnboardTouchProfiles);
+        if (btnTouch != null) {
+            if (mGlobalPrefs != null && mGlobalPrefs.isBigScreenMode) {
+                btnTouch.setVisibility(View.GONE);
+            } else {
+                btnTouch.setOnClickListener(v -> ActivityHelper.startManageTouchscreenProfilesActivity(this));
+            }
+        }
+        Button btnBackup = findViewById(R.id.btnOnboardBackupSettings);
+        if (btnBackup != null) {
+            btnBackup.setOnClickListener(v -> ActivityHelper.startImportExportActivity(this));
+        }
+        Button btnClearFilter = findViewById(R.id.btnClearFilterSearch);
+        if (btnClearFilter != null) {
+            btnClearFilter.setOnClickListener(v -> {
+                mFilterMode = FILTER_ALL;
+                if (!TextUtils.isEmpty(mSearchQuery)) {
+                    mSearchQuery = "";
+                    if (mSearchView != null) {
+                        mSearchView.setQuery("", false);
+                    }
+                    refreshGridAsync(false);
+                } else {
+                    refreshGrid(mItemsCache, mRecentItemsCache);
+                }
+            });
+        }
+    }
+
+    private void setFilterMode(int mode)
+    {
+        if (mFilterMode == mode) {
+            return;
+        }
+        mFilterMode = mode;
+        TextView target = (mode == FILTER_ALL) ? mChipAll : (mode == FILTER_FAVORITES ? mChipFavorites : mChipRecent);
+        if (target != null) {
+            float animScale = android.provider.Settings.Global.getFloat(
+                    getContentResolver(),
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            if (animScale > 0f) {
+                target.animate().cancel();
+                target.setScaleX(0.95f);
+                target.setScaleY(0.95f);
+                target.animate().scaleX(1f).scaleY(1f).setDuration(140L)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+            }
+        }
+        refreshGrid(mItemsCache, mRecentItemsCache);
+    }
+
+    private void updateFilterChipUI(int allCount, int favCount, int recentCount)
+    {
+        if (mChipAll != null) {
+            mChipAll.setText(getString(R.string.filterChip_all, allCount));
+            mChipAll.setBackgroundResource(mFilterMode == FILTER_ALL ? R.drawable.bg_chip_selected : R.drawable.bg_chip_unselected);
+            mChipAll.setTextColor(getColor(mFilterMode == FILTER_ALL ? R.color.haoke_text_on_dark : R.color.haoke_text_secondary));
+        }
+        if (mChipFavorites != null) {
+            mChipFavorites.setText(getString(R.string.filterChip_favorites, favCount));
+            mChipFavorites.setBackgroundResource(mFilterMode == FILTER_FAVORITES ? R.drawable.bg_chip_selected : R.drawable.bg_chip_unselected);
+            mChipFavorites.setTextColor(getColor(mFilterMode == FILTER_FAVORITES ? R.color.haoke_text_on_dark : R.color.haoke_text_secondary));
+        }
+        if (mChipRecent != null) {
+            mChipRecent.setText(getString(R.string.filterChip_recent, recentCount));
+            mChipRecent.setBackgroundResource(mFilterMode == FILTER_RECENT ? R.drawable.bg_chip_selected : R.drawable.bg_chip_unselected);
+            mChipRecent.setTextColor(getColor(mFilterMode == FILTER_RECENT ? R.color.haoke_text_on_dark : R.color.haoke_text_secondary));
+        }
     }
 }

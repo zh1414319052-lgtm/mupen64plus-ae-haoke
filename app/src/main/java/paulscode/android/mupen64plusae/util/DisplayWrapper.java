@@ -18,6 +18,12 @@ import android.view.WindowMetrics;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
+import android.util.TypedValue;
+
+import paulscode.android.mupen64plusae.R;
 
 @SuppressWarnings({"unused","deprecation", "RedundantSuppression"})
 
@@ -104,29 +110,29 @@ public class DisplayWrapper {
     }
 
     public static void setDialogToResizeWithKeyboard(AlertDialog dialog, View dialogView) {
-        /* Make the dialog resize to the keyboard */
+        /* Make the dialog resize cleanly when the soft keyboard opens */
+        if (dialog == null || dialogView == null || dialog.getWindow() == null) {
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setDecorFitsSystemWindows(false);
+            final int origLeft = dialogView.getPaddingLeft();
+            final int origTop = dialogView.getPaddingTop();
+            final int origRight = dialogView.getPaddingRight();
+            final int origBottom = dialogView.getPaddingBottom();
 
-                dialogView.setOnApplyWindowInsetsListener((view, insets) -> {
-                    WindowInsets imeWindowInsets = view.getRootWindowInsets();
-
-                    if (imeWindowInsets.isVisible(WindowInsets.Type.ime())) {
-                        // Move view by the height of the IME
-                        Insets imeInsets = view.getRootWindowInsets().getInsets(WindowInsets.Type.ime());
-                        view.setTranslationX((float)imeInsets.bottom);
-                    } else {
-                        view.setTranslationX(0);
-                    }
-
-                    return insets;
-                });
-            }
+            dialog.getWindow().setDecorFitsSystemWindows(false);
+            dialogView.setOnApplyWindowInsetsListener((view, insets) -> {
+                WindowInsets imeWindowInsets = view.getRootWindowInsets();
+                if (imeWindowInsets != null && imeWindowInsets.isVisible(WindowInsets.Type.ime())) {
+                    Insets imeInsets = imeWindowInsets.getInsets(WindowInsets.Type.ime());
+                    view.setPadding(origLeft, origTop, origRight, origBottom + imeInsets.bottom);
+                } else {
+                    view.setPadding(origLeft, origTop, origRight, origBottom);
+                }
+                return insets;
+            });
         } else {
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            }
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
     }
 
@@ -200,14 +206,28 @@ public class DisplayWrapper {
 
     @SuppressWarnings({"deprecation", "RedundantSuppression", "unused"})
     public static void drawBehindSystemBars(Activity activity) {
-        // TODO: This is buggy in Android 11, the same functionality can't be obtained when in free form window mode
-        /*
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.getWindow().setDecorFitsSystemWindows(false);
-        } else */{
-            activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if (activity == null || activity.getWindow() == null) {
+            return;
+        }
+        boolean isDark = false;
+        TypedValue tv = new TypedValue();
+        if (activity.getTheme().resolveAttribute(R.attr.haokeIsDarkSurface, tv, true)) {
+            isDark = (tv.data != 0);
+        }
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (!isDark) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        Window window = activity.getWindow();
+        View decor = window.getDecorView();
+        decor.setSystemUiVisibility(flags);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decor);
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(!isDark);
+            controller.setAppearanceLightNavigationBars(!isDark);
         }
     }
 }

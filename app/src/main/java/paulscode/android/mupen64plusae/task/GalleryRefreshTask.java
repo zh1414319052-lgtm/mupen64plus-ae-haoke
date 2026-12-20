@@ -35,12 +35,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import paulscode.android.mupen64plusae.GalleryItem;
 import paulscode.android.mupen64plusae.persistent.ConfigFile;
 import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 import paulscode.android.mupen64plusae.util.CountryCode;
 import paulscode.android.mupen64plusae.util.FileUtil;
+import paulscode.android.mupen64plusae.util.LibraryMetadataStore;
+import paulscode.android.mupen64plusae.util.N64ChineseTitles;
 
 public class GalleryRefreshTask
 {
@@ -125,7 +128,8 @@ public class GalleryRefreshTask
      * @param displayName Text to display for this ROM
      * @return A gallery item if one was created successfully.
      */
-    private GalleryItem createGalleryItem(final ConfigFile config, String md5, String displayName)
+    private GalleryItem createGalleryItem(final ConfigFile config, String md5, String displayName,
+                                          Map<String, LibraryMetadataStore.Entry> metadataMap)
     {
         GalleryItem item = null;
 
@@ -159,13 +163,22 @@ public class GalleryRefreshTask
 
         if (countryCodeString != null)
         {
-            countryCode = CountryCode.getCountryCode(Byte.parseByte(countryCodeString));
+            try {
+                countryCode = CountryCode.getCountryCode(Byte.parseByte(countryCodeString.trim()));
+            } catch (NumberFormatException ignored) {
+                countryCode = CountryCode.UNKNOWN;
+            }
         }
         final String lastPlayedStr = config.get(md5, "lastPlayed");
 
         int lastPlayed = 0;
-        if (lastPlayedStr != null)
-            lastPlayed = Integer.parseInt(lastPlayedStr);
+        if (lastPlayedStr != null) {
+            try {
+                lastPlayed = Integer.parseInt(lastPlayedStr.trim());
+            } catch (NumberFormatException ignored) {
+                lastPlayed = 0;
+            }
+        }
 
         // Some BETA ROMs don't have headers
         if (headerName == null)
@@ -173,8 +186,13 @@ public class GalleryRefreshTask
 
         if (crc != null && countryCodeString != null)
         {
+            LibraryMetadataStore.Entry meta = metadataMap != null ? metadataMap.get(md5) : null;
+            boolean favorite = meta != null && meta.favorite;
+            long playSeconds = meta != null ? meta.playSeconds : 0L;
+            String chineseTitle = N64ChineseTitles.findChineseTitle(goodName, headerName, displayName);
             item = new GalleryItem(mContext.get(), md5, crc, headerName, countryCode, goodName, displayName, romPath,
-                    zipPath, artPath, lastPlayed, mGlobalPrefs.coverArtScale);
+                    zipPath, artPath, lastPlayed, mGlobalPrefs.coverArtScale,
+                    chineseTitle, mGlobalPrefs.showChineseRomTitles, favorite, playSeconds);
         }
         return item;
     }
@@ -186,10 +204,13 @@ public class GalleryRefreshTask
      */
     public void generateGridItemsAndSaveConfig(List<GalleryItem> items, List<GalleryItem> allItems, @NonNull List<GalleryItem> recentItems)
     {
-        final String query = mSearchQuery.toLowerCase( Locale.US );
+        final String query = mSearchQuery != null ? mSearchQuery.trim().toLowerCase( Locale.ROOT ) : "";
         String[] searches = null;
         if( query.length() > 0 )
-            searches = query.split( " " );
+            searches = query.split( "\\s+" );
+
+        Context ctx = mContext.get();
+        Map<String, LibraryMetadataStore.Entry> metadataMap = ctx != null ? LibraryMetadataStore.loadAll(ctx) : Collections.emptyMap();
 
         for ( final String md5 : mConfig.keySet() ) {
             if ( !ConfigFile.SECTIONLESS_NAME.equals( md5 ) ) {
@@ -208,8 +229,8 @@ public class GalleryRefreshTask
                             displayName = section.get( "baseName" );
                     } else {
 
-                        if (mContext.get() != null) {
-                            DocumentFile file = FileUtil.getDocumentFileSingle(mContext.get(), Uri.parse(romPath));
+                        if (ctx != null) {
+                            DocumentFile file = FileUtil.getDocumentFileSingle(ctx, Uri.parse(romPath));
                             displayName = file == null ? "" : file.getName();
                         }
 
@@ -218,12 +239,20 @@ public class GalleryRefreshTask
                         }
                     }
 
+                    final String goodName = section.get( "goodName" );
+                    final String headerName = section.get( "headerName" );
                     boolean matchesSearch = true;
                     if ( searches != null && searches.length > 0 && displayName != null) {
-                        // Make sure the ROM name contains every token in the query
-                        final String lowerName = displayName.toLowerCase( Locale.US );
+                        // Match against displayName, goodName, headerName, or Chinese title/aliases
+                        final String lowerName = displayName.toLowerCase( Locale.ROOT );
+                        final String lowerGood = goodName != null ? goodName.toLowerCase( Locale.ROOT ) : "";
+                        final String lowerHeader = headerName != null ? headerName.toLowerCase( Locale.ROOT ) : "";
                         for ( final String search : searches ) {
-                            if ( search.length() > 0 && !lowerName.contains( search ) ) {
+                            if ( search.length() > 0
+                                    && !lowerName.contains( search )
+                                    && !lowerGood.contains( search )
+                                    && !lowerHeader.contains( search )
+                                    && !N64ChineseTitles.matchesToken(goodName, headerName, displayName, search) ) {
                                 matchesSearch = false;
                                 break;
                             }
@@ -231,7 +260,7 @@ public class GalleryRefreshTask
                     }
 
                     if ( matchesSearch && displayName != null) {
-                        GalleryItem item = createGalleryItem(mConfig, md5, displayName);
+                        GalleryItem item = createGalleryItem(mConfig, md5, displayName, metadataMap);
 
                         if (item != null) {
                             allItems.add(item);

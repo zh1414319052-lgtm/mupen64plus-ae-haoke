@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle grounded shadow -->
+    <path
+        android:fillColor="#2018181B"
+        android:pathData="M40.5,33 L67.5,33 C72.75,33 77,37.25 77,42.5 L77,69.5 C77,74.75 72.75,79 67.5,79 L40.5,79 C35.25,79 31,74.75 31,69.5 L31,42.5 C31,37.25 35.25,33 40.5,33 Z" />
+
+    <!-- Tactile charcoal cartridge housing (46x46dp, r=9.5dp, centered at 54,54) -->
+    <path android:pathData="M40.5,31 L67.5,31 C72.75,31 77,35.25 77,40.5 L77,67.5 C77,72.75 72.75,77 67.5,77 L40.5,77 C35.25,77 31,72.75 31,67.5 L31,40.5 C31,35.25 35.25,31 40.5,31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="31"
+                android:endX="54"
+                android:endY="77">
+                <item android:offset="0.0" android:color="#2E2E34" />
+                <item android:offset="1.0" android:color="#18181B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Top bevel highlight bar -->
+    <path
+        android:fillColor="#22FFFFFF"
+        android:pathData="M43,33.2 L65,33.2 C66.1,33.2 67,34.1 67,35.2 C67,36.3 66.1,37.2 65,37.2 L43,37.2 C41.9,37.2 41,36.3 41,35.2 C41,34.1 41.9,33.2 43,33.2 Z" />
+
+    <!-- Side tactile grip slots -->
+    <path
+        android:fillColor="#3D3D44"
+        android:pathData="M33.4,44.5 h2.0 v19 h-2.0 z M72.6,44.5 h2.0 v19 h-2.0 z" />
+
+    <!-- Recessed warm-white cartridge label plate (32x28dp, x=38..70, y=40..68, r=5dp) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,40 L65,40 C67.76,40 70,42.24 70,45 L70,63 C70,65.76 67.76,68 65,68 L43,68 C40.24,68 38,65.76 38,63 L38,45 C38,42.24 40.24,40 43,40 Z" />
+
+    <!-- Balanced 4-Color Stylized N64 Prism-N (centered in label plate x=43..65, y=43.5..61.5) -->
+    <!-- Left Green vertical bar -->
+    <path
+        android:fillColor="#16A34A"
+        android:pathData="M43.5,45.2 C43.5,44.2 44.3,43.4 45.3,43.4 L47.7,43.4 C48.7,43.4 49.5,44.2 49.5,45.2 L49.5,59.8 C49.5,60.8 48.7,61.6 47.7,61.6 L45.3,61.6 C44.3,61.6 43.5,60.8 43.5,59.8 Z" />
+    <!-- Right Cobalt Blue vertical bar -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M58.5,45.2 C58.5,44.2 59.3,43.4 60.3,43.4 L62.7,43.4 C63.7,43.4 64.5,44.2 64.5,45.2 L64.5,59.8 C64.5,60.8 63.7,61.6 62.7,61.6 L60.3,61.6 C59.3,61.6 58.5,60.8 58.5,59.8 Z" />
+    <!-- Upper-right warm gold geometric facet connecting top-center to right pillar -->
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M52.4,43.6 L58.5,52.8 L58.5,59.2 L49.5,45.6 Z" />
+    <!-- Primary Red bold diagonal bridging top-left to bottom-right -->
+    <path
+        android:fillColor="#E52521"
+        android:pathData="M45.5,43.6 L49.7,43.6 L62.5,61.4 L58.3,61.4 Z" />
+
+    <!-- Bottom 4-color micro hardware indicator strip inside label -->
+    <path android:fillColor="#E52521" android:pathData="M43.5,63.7 h4.4 v2.0 h-4.4 z" />
+    <path android:fillColor="#16A34A" android:pathData="M49.2,63.7 h4.4 v2.0 h-4.4 z" />
+    <path android:fillColor="#2563EB" android:pathData="M54.9,63.7 h4.4 v2.0 h-4.4 z" />
+    <path android:fillColor="#EAB308" android:pathData="M60.6,63.7 h4.4 v2.0 h-4.4 z" />
+
+    <!-- Bottom cartridge connector recess -->
+    <path
+        android:fillColor="#0D0D10"
+        android:pathData="M43.5,71.4 L64.5,71.4 C65.4,71.4 66.2,72.2 66.2,73.1 C66.2,74.0 65.4,74.8 64.5,74.8 L43.5,74.8 C42.6,74.8 41.8,74.0 41.8,73.1 C41.8,72.2 42.6,71.4 43.5,71.4 Z" />
+</vector>

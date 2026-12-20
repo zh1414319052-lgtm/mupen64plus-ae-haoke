@@ -20,7 +20,6 @@
  */
 package paulscode.android.mupen64plusae.dialog;
 
-import android.app.AlertDialog.Builder;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -43,6 +42,7 @@ public class Popups extends DialogFragment
     private static final String STATE_HARDWARE_INFO_POPUP = "STATE_HARDWARE_INFO_POPUP";
     private static final String STATE_SHOW_APP_VERSION_POPUP = "STATE_SHOW_APP_VERSION_POPUP";
     private static final String STATE_FAQ_POPUP = "STATE_FAQ_POPUP";
+    public static final String STATE_OPEN_SOURCE_LICENSE_POPUP = "STATE_OPEN_SOURCE_LICENSE_POPUP";
 
     public static Popups newInstance(Context context, String title)
     {
@@ -62,6 +62,10 @@ public class Popups extends DialogFragment
                 args.putString(STATE_TITLE, String.valueOf(context.getText( R.string.menuItem_faq )));
                 args.putString(STATE_MESSAGE, frag.faq(context));
                 break;
+            case STATE_OPEN_SOURCE_LICENSE_POPUP:
+                args.putString(STATE_TITLE, context.getString( R.string.menuItem_openSourceLicense ));
+                args.putString(STATE_MESSAGE, frag.openSourceNotice(context));
+                break;
             default:
                 break;
         }
@@ -80,7 +84,7 @@ public class Popups extends DialogFragment
         AlertDialog.Builder builder = new AlertDialog.Builder(requireActivity());
         builder.setTitle(title);
         builder.setMessage(message);
-        builder.setCancelable(false);
+        builder.setPositiveButton(android.R.string.ok, null);
 
         return builder.create();
     }
@@ -104,8 +108,10 @@ public class Popups extends DialogFragment
         DialogInterface.OnClickListener shareHandler = (dialog, which) -> ActivityHelper.launchPlainText( context, message,
                 context.getText( R.string.actionShare_title ) );
         
-        new Builder( context ).setTitle( title ).setMessage(message)
-                .setNeutralButton( R.string.actionShare_title, shareHandler ).create().show();
+        new AlertDialog.Builder( context ).setTitle( title ).setMessage(message)
+                .setNeutralButton( R.string.actionShare_title, shareHandler )
+                .setPositiveButton( android.R.string.ok, null )
+                .create().show();
     }
 
     public String appVersion(Context context)
@@ -114,11 +120,18 @@ public class Popups extends DialogFragment
         return context.getString( R.string.popup_version, appData.appVersion,
                 appData.appVersionCode );
     }
+
+    public String openSourceNotice(Context context)
+    {
+        AppData appData = new AppData( context );
+        return context.getString( R.string.popup_openSourceNotice, appData.appVersion );
+    }
     
     public static void showNeedsPlayerMap( Context context )
     {
         String title = context.getString( R.string.playerMap_title );
         String message = context.getString( R.string.playerMap_needed );
-        new Builder( context ).setTitle( title ).setMessage( message ).create().show();
+        new AlertDialog.Builder( context ).setTitle( title ).setMessage( message )
+                .setPositiveButton( android.R.string.ok, null ).create().show();
     }
 }

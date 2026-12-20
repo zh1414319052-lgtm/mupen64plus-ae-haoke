@@ -20,6 +20,8 @@
  */
 package paulscode.android.mupen64plusae.task;
 
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -61,6 +63,11 @@ import paulscode.android.mupen64plusae.util.TextureInfo;
 @SuppressWarnings("FieldCanBeLocal")
 public class ExtractTexturesService extends Service
 {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
+
     private Uri mFileUri;
     
     private int mStartId;

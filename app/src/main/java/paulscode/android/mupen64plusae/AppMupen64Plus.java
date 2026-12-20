@@ -20,10 +20,29 @@
  */
 package paulscode.android.mupen64plusae;
 
+import android.content.Context;
+import android.content.res.Configuration;
+
+import androidx.annotation.NonNull;
 import androidx.multidex.MultiDexApplication;
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 
 public class AppMupen64Plus extends MultiDexApplication
 {
+    @Override
+    protected void attachBaseContext(Context base)
+    {
+        super.attachBaseContext(LocaleContextWrapper.wrap(base));
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig)
+    {
+        super.onConfigurationChanged(newConfig);
+        LocaleContextWrapper.wrap(this);
+    }
+
     @Override
     public void onCreate()
     {

@@ -98,20 +98,14 @@ public class SplashActivity extends AppCompatActivity implements ExtractAssetsLi
 
     private AlertDialog mPermissionsNeeded = null;
     private boolean mRequestingPermissions = false;
+    private final Handler mSplashHandler = new Handler(Looper.getMainLooper());
 
     // These constants must match the keys used in res/xml/preferences*.xml
     private static final String STATE_REQUESTING_PERMISSIONS = "STATE_REQUESTING_PERMISSIONS";
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -250,31 +244,32 @@ public class SplashActivity extends AppCompatActivity implements ExtractAssetsLi
         if (mPermissionsNeeded != null) {
             mPermissionsNeeded.dismiss();
         }
+        mSplashHandler.removeCallbacksAndMessages(null);
     }
 
     public void requestPermissions()
     {
-        // Notification permissions for Android 13 and up
+        // Notification permissions for Android 13 and up (optional: never block app launch if denied)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         {
-            // Android 13 needs notification permissions
+            // Android 13+ requests notification permission, but proceeds cleanly if declined
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                // Should we show an explanation?
                 if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS))
                 {
-                    //Show dialog asking for permissions
-                    //Show dialog stating that the app can't continue without proper permissions
                     mPermissionsNeeded = new AlertDialog.Builder(this)
                             .setTitle(getString(R.string.assetExtractor_permissions_title))
                             .setMessage(getString(R.string.assetExtractor_permissions_rationale_notifications))
-                            .setPositiveButton(getString(android.R.string.ok), (dialog, which) -> actuallyRequestPermissions()).setNegativeButton(getString(android.R.string.cancel), (dialog, which) -> mPermissionsNeeded = new AlertDialog.Builder(SplashActivity.this).setTitle(getString(R.string.assetExtractor_error))
-                                    .setMessage(getString(R.string.assetExtractor_failed_permissions))
-                                    .setPositiveButton(getString( android.R.string.ok ), (dialog1, which1) -> SplashActivity.this.finish()).setCancelable(false).show()).setCancelable(false).show();
+                            .setPositiveButton(getString(android.R.string.ok), (dialog, which) -> actuallyRequestPermissions())
+                            .setNegativeButton(getString(android.R.string.cancel), (dialog, which) -> {
+                                Notifier.showToast(SplashActivity.this, R.string.assetExtractor_notifications_optional);
+                                checkExtractAssetsOrCleanup();
+                            })
+                            .setCancelable(false)
+                            .show();
                 }
                 else
                 {
-                    // No explanation needed, we can request the permission.
                     actuallyRequestPermissions();
                 }
             }
@@ -354,10 +349,19 @@ public class SplashActivity extends AppCompatActivity implements ExtractAssetsLi
 
             if (!good)
             {
-                // permission denied, boo! Disable the app.
-                mPermissionsNeeded = new AlertDialog.Builder(SplashActivity.this).setTitle(getString(R.string.assetExtractor_error))
-                    .setMessage(getString(R.string.assetExtractor_failed_permissions))
-                    .setPositiveButton(getString( android.R.string.ok ), (dialog, which) -> SplashActivity.this.finish()).setCancelable(false).show();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                {
+                    // POST_NOTIFICATIONS is optional on Android 13+: do not brick the app when denied
+                    Notifier.showToast(SplashActivity.this, R.string.assetExtractor_notifications_optional);
+                    checkExtractAssetsOrCleanup();
+                }
+                else
+                {
+                    // Storage permission denied on Android 9/10
+                    mPermissionsNeeded = new AlertDialog.Builder(SplashActivity.this).setTitle(getString(R.string.assetExtractor_error))
+                        .setMessage(getString(R.string.assetExtractor_failed_permissions))
+                        .setPositiveButton(getString( android.R.string.ok ), (dialog, which) -> SplashActivity.this.finish()).setCancelable(false).show();
+                }
             }
             else
             {
@@ -377,8 +381,7 @@ public class SplashActivity extends AppCompatActivity implements ExtractAssetsLi
 
             // Extract the assets in a separate thread and launch the menu activity
             // Handler.postDelayed ensures this runs only after activity has resumed
-            final Handler handler = new Handler(Looper.getMainLooper());
-            handler.postDelayed( extractAssetsTaskLauncher, SPLASH_DELAY );
+            mSplashHandler.postDelayed( extractAssetsTaskLauncher, SPLASH_DELAY );
         }
         else
         {
@@ -448,12 +451,13 @@ public class SplashActivity extends AppCompatActivity implements ExtractAssetsLi
             }
 
             // We never want to come back to this activity, so finish it
-            final Handler handler = new Handler(Looper.getMainLooper());
             long delay = failures.size() != 0 ? 5000 : 0;
-            handler.postDelayed(() -> {
-                // Launch gallery activity, passing ROM path if it was provided externally
-                ActivityHelper.startGalleryActivity( SplashActivity.this, getIntent() );
-                SplashActivity.this.finish();
+            mSplashHandler.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    // Launch gallery activity, passing ROM path if it was provided externally
+                    ActivityHelper.startGalleryActivity( SplashActivity.this, getIntent() );
+                    SplashActivity.this.finish();
+                }
             }, delay);
         });
     }

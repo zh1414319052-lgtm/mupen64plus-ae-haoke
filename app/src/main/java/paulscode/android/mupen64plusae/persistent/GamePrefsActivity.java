@@ -55,6 +55,7 @@ import paulscode.android.mupen64plusae.cheat.CheatUtils;
 import paulscode.android.mupen64plusae.cheat.CheatUtils.Cheat;
 import paulscode.android.mupen64plusae.compat.AppCompatPreferenceActivity;
 import paulscode.android.mupen64plusae.dialog.ConfirmationDialog;
+import paulscode.android.mupen64plusae.dialog.GamePresetWizardDialog;
 import paulscode.android.mupen64plusae.dialog.PromptInputCodeDialog.PromptInputCodeListener;
 import paulscode.android.mupen64plusae.preference.PlayerMapPreference;
 import paulscode.android.mupen64plusae.preference.PrefUtil;
@@ -83,6 +84,7 @@ public class GamePrefsActivity extends AppCompatPreferenceActivity implements On
 
     private static final String SHOW_BUILTIN_CHEAT_CODES = "showBuiltInCheatCodes";
     private static final String ACTION_CHEAT_EDITOR = "actionCheatEditor";
+    private static final String ACTION_PRESET_WIZARD = "actionPresetWizard";
     private static final String ACTION_WIKI = "actionWiki";
     private static final String ACTION_DELETE_GAME_DATA = "deleteGameData";
 
@@ -183,14 +185,7 @@ public class GamePrefsActivity extends AppCompatPreferenceActivity implements On
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -314,6 +309,7 @@ public class GamePrefsActivity extends AppCompatPreferenceActivity implements On
         setTitle( mRomDisplayName );
 
         // Handle certain menu items that require extra processing or aren't actually preferences
+        PrefUtil.setOnPreferenceClickListener( this, ACTION_PRESET_WIZARD, this );
         PrefUtil.setOnPreferenceClickListener( this, ACTION_WIKI, this );
         PrefUtil.setOnPreferenceClickListener(this, ACTION_DELETE_GAME_DATA, this);
         PrefUtil.setOnPreferenceClickListener( this, GamePrefs.IDL_PATH_64DD, this );
@@ -644,6 +640,9 @@ public class GamePrefsActivity extends AppCompatPreferenceActivity implements On
             intent.putExtra( ActivityHelper.Keys.ROM_HEADER_NAME, mRomHeaderName );
             intent.putExtra( ActivityHelper.Keys.ROM_COUNTRY_CODE, mRomCountryCode );
             mLaunchCheatEditor.launch(intent);
+        } else if (key.equals(ACTION_PRESET_WIZARD)) {
+            GamePresetWizardDialog.show(this, mRomMd5, mRomDisplayName, profileName -> refreshViews());
+            return true;
         } else if (key.equals(ACTION_WIKI)) {
             ActivityHelper.launchUri( this, mRomDetail.wikiUrl );
         } else if (key.equals(GamePrefs.IDL_PATH_64DD) ||

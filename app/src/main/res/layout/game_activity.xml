@@ -17,6 +17,11 @@
             android:layout_height="match_parent"
             android:focusable="false"
             android:focusableInTouchMode="false" />
+        <paulscode.android.mupen64plusae.game.RetroBezelView
+            android:id="@+id/retroBezelView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
         <LinearLayout android:orientation="vertical"
             android:layout_height="match_parent"
             android:layout_width="match_parent">
@@ -37,6 +42,159 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:background="@drawable/overlay_color"/>
+        </LinearLayout>
+
+        <!-- Compact collapsible in-game Quick HUD -->
+        <LinearLayout
+            android:id="@+id/quickHudContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="4dp"
+            android:background="@drawable/bg_hud_container"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/quickHudActions"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnHudFastForward"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:background="@drawable/bg_hud_pill"
+                    android:text="@string/quickHud_ff"
+                    android:textColor="@color/haoke_hud_text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnHudQuickSave"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:background="@drawable/bg_hud_pill"
+                    android:text="@string/quickHud_save"
+                    android:textColor="@color/haoke_hud_text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnHudQuickLoad"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:background="@drawable/bg_hud_pill"
+                    android:text="@string/quickHud_load"
+                    android:textColor="@color/haoke_hud_text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnHudSlots"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:background="@drawable/bg_hud_pill"
+                    android:text="@string/quickHud_slotsShort"
+                    android:textColor="@color/haoke_hud_accent"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnHudCollapse"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:background="@drawable/bg_hud_pill"
+                android:text="»"
+                android:textColor="@color/haoke_hud_text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Optional floating Turbo & Combo macro controls -->
+        <LinearLayout
+            android:id="@+id/turboComboContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="12dp"
+            android:orientation="horizontal"
+            android:padding="4dp"
+            android:background="@drawable/bg_hud_container"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnTurboToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:background="@drawable/bg_hud_pill"
+                android:text="@string/turboCombo_turbo"
+                android:textColor="@color/haoke_hud_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnComboHold"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:background="@drawable/bg_hud_pill"
+                android:text="A+B"
+                android:textColor="@color/haoke_hud_accent"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnComboCycle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:background="@drawable/bg_hud_pill"
+                android:text="↻"
+                android:textColor="@color/haoke_hud_text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </FrameLayout>
 

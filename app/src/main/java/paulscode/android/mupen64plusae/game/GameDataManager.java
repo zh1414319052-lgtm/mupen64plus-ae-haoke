@@ -57,9 +57,9 @@ public class GameDataManager
             for( final File file : fileList )
             {
                 //Do not attempt to load states that are missing a corresponding ".complete" file
-                //but only check for .complete if it's a V2 file
+                //but only check for .complete if it's a V2 file (match filename, not parent directories)
                 File completeFile = new File(file.getPath() + "." + CoreService.COMPLETE_EXTENSION);
-                if(!file.getPath().contains(V2) || completeFile.exists())
+                if(!file.getName().contains("." + V2 + ".") || completeFile.exists())
                 {
                     result.add( file.getPath() );
                 }
@@ -131,7 +131,7 @@ public class GameDataManager
 
     public String getAutoSaveFileName()
     {
-        final DateFormat dateFormat = new SimpleDateFormat(sFormatString, java.util.Locale.getDefault());
+        final DateFormat dateFormat = new SimpleDateFormat(sFormatString, java.util.Locale.US);
         final String dateAndTime = dateFormat.format(new Date());
         final String fileName = dateAndTime + "." + V2 + ".sav";
 

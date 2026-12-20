@@ -1,20 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     android:key="screenRoot" >
-    <androidx.preference.Preference
-        android:key="actionExportGameData"
-        android:title="@string/importExportActivity_exportGameData" />
-    <androidx.preference.Preference
-        android:key="actionExportCheatsAndProfiles"
-        android:title="@string/importExportActivity_exportCheatsAndProfiles" />
-    <androidx.preference.Preference
-        android:key="actionExportExtractedTextures"
-        android:title="@string/importExportActivity_exportDumpedTextures" />
-    <androidx.preference.Preference
-        android:key="actionImportGameData"
-        android:title="@string/importExportActivity_importGameData" />
-    <androidx.preference.Preference
-        android:key="actionImportCheatsAndProfiles"
-        android:title="@string/importExportActivity_importCheatsAndProfiles" />
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/importExportActivity_fullBackupCategory" >
+        <androidx.preference.Preference
+            android:key="actionFullBackupZip"
+            android:summary="@string/importExportActivity_fullBackupZipSummary"
+            android:title="@string/importExportActivity_fullBackupZip" />
+        <androidx.preference.Preference
+            android:key="actionFullRestoreZip"
+            android:summary="@string/importExportActivity_fullRestoreZipSummary"
+            android:title="@string/importExportActivity_fullRestoreZip" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/importExportActivity_folderBackupCategory" >
+        <androidx.preference.Preference
+            android:key="actionExportGameData"
+            android:title="@string/importExportActivity_exportGameData" />
+        <androidx.preference.Preference
+            android:key="actionExportCheatsAndProfiles"
+            android:title="@string/importExportActivity_exportCheatsAndProfiles" />
+        <androidx.preference.Preference
+            android:key="actionExportExtractedTextures"
+            android:title="@string/importExportActivity_exportDumpedTextures" />
+        <androidx.preference.Preference
+            android:key="actionImportGameData"
+            android:title="@string/importExportActivity_importGameData" />
+        <androidx.preference.Preference
+            android:key="actionImportCheatsAndProfiles"
+            android:title="@string/importExportActivity_importCheatsAndProfiles" />
+    </androidx.preference.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

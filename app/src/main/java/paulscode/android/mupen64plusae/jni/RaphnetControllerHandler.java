@@ -36,6 +36,8 @@ import androidx.core.content.ContextCompat;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+
+import paulscode.android.mupen64plusae.BuildConfig;
 import java.util.HashMap;
 import java.util.Iterator;
 
@@ -55,7 +57,7 @@ class RaphnetControllerHandler
         void onDeviceReady();
     }
 
-    private static final String ACTION_USB_PERMISSION = "org.mupen64plusae.v3.alpha.USB_PERMISSION";
+    private static final String ACTION_USB_PERMISSION = BuildConfig.APPLICATION_ID + ".USB_PERMISSION";
     private static final int RAPHNET_VENDOR_ID = 0x289b;
 
     private final Context mContext;

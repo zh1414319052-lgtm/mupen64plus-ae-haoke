@@ -33,6 +33,7 @@ public class GameSidebar extends MenuListView
 {
     private ImageView mInfoArt;
     private TextView mGameTitle;
+    private TextView mGameSubtitle;
     private GameSidebarActionHandler mActionHandler;
     private View mHeader;
 
@@ -44,6 +45,7 @@ public class GameSidebar extends MenuListView
 
         mInfoArt = mHeader.findViewById( R.id.imageArt );
         mGameTitle = mHeader.findViewById( R.id.gameTitle );
+        mGameSubtitle = mHeader.findViewById( R.id.gameSubtitle );
 
         setClipToPadding(true);
         addHeaderView(mHeader, null, false);
@@ -83,10 +85,42 @@ public class GameSidebar extends MenuListView
         mGameTitle.setText( title );
     }
 
+    public void setSubtitle( String subtitle )
+    {
+        if (mGameSubtitle == null) {
+            return;
+        }
+        if (android.text.TextUtils.isEmpty(subtitle)) {
+            mGameSubtitle.setText("");
+            mGameSubtitle.setVisibility(View.GONE);
+        } else {
+            mGameSubtitle.setText(subtitle);
+            mGameSubtitle.setVisibility(View.VISIBLE);
+        }
+    }
+
     public void hideTitle() {
         mGameTitle.setVisibility(View.INVISIBLE);
         mGameTitle.setHeight(0);
         mGameTitle.setPadding(0,0,0,0);
+        if (mGameSubtitle != null) {
+            mGameSubtitle.setVisibility(View.GONE);
+        }
+    }
+
+    public void useBrandHeader(String versionName) {
+        if (mHeader != null) {
+            removeHeaderView(mHeader);
+        }
+        LayoutInflater inflater = (LayoutInflater) getContext().getSystemService(Context.LAYOUT_INFLATER_SERVICE);
+        if (inflater != null) {
+            mHeader = inflater.inflate(R.layout.gallery_sidebar_header, this, false);
+            TextView ver = mHeader.findViewById(R.id.drawerVersionBadge);
+            if (ver != null) {
+                ver.setText(versionName != null ? versionName : "");
+            }
+            addHeaderView(mHeader, null, false);
+        }
     }
     
     public interface GameSidebarActionHandler extends OnKeyListener

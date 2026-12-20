@@ -157,12 +157,13 @@ else ifeq ($(TARGET_ARCH_ABI), x86_64)
     TARGET := -target x86_64-none-linux-android23
 endif
 
-# Use gawk in linux
-AWK_CMD := gawk
-
-# Use awk in windows
+# Use gawk in linux when available; use awk on Windows and macOS (darwin)
 ifeq ($(HOST_OS),windows)
     AWK_CMD := awk
+else ifeq ($(HOST_OS),darwin)
+    AWK_CMD := LC_ALL=C awk
+else
+    AWK_CMD := $(if $(shell command -v gawk 2>/dev/null),gawk,LC_ALL=C awk)
 endif
 
 # Create folders if they don't exist

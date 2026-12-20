@@ -48,6 +48,7 @@ import java.util.zip.ZipInputStream;
 import paulscode.android.mupen64plusae.ActivityHelper;
 import paulscode.android.mupen64plusae.compat.AppCompatPreferenceActivity;
 import paulscode.android.mupen64plusae.preference.PrefUtil;
+import paulscode.android.mupen64plusae.preference.ProfilePreference;
 import paulscode.android.mupen64plusae.util.FileUtil;
 import paulscode.android.mupen64plusae.util.LegacyFilePicker;
 import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
@@ -80,14 +81,7 @@ public class TouchscreenPrefsActivity extends AppCompatPreferenceActivity implem
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -211,6 +205,19 @@ public class TouchscreenPrefsActivity extends AppCompatPreferenceActivity implem
         PrefUtil.enablePreference(this, GlobalPrefs.KEY_TOUCHSCREEN_SKIN_CUSTOM_PATH,
                 !TextUtils.isEmpty(mGlobalPrefs.touchscreenSkin) &&
                         mGlobalPrefs.touchscreenSkin.equals("Custom"));
+
+        final ProfilePreference portraitProfile = (ProfilePreference) findPreference(GlobalPrefs.KEY_TOUCHSCREEN_PROFILE_PORTRAIT);
+        if (portraitProfile != null) {
+            portraitProfile.populateProfiles(mAppData.GetTouchscreenProfilesConfig(),
+                    mGlobalPrefs.GetTouchscreenProfilesConfig(), false, "", null,
+                    mGlobalPrefs.showBuiltInTouchscreenProfiles);
+            String cur = mGlobalPrefs.getTouchscreenProfilePortrait();
+            if (TextUtils.isEmpty(cur)) {
+                portraitProfile.setSummary(R.string.touchscreenProfilePortrait_followDefault);
+            } else {
+                portraitProfile.setSummary(portraitProfile.getCurrentValue(null));
+            }
+        }
     }
 
     @Override

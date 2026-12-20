@@ -6,23 +6,23 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="false"
-    style="@style/MupenTheme_Dark_Sidebar"> <!-- Setting this as a theme makes MenuListView throw exception -->
+    style="@style/MupenTheme_Dark_Sidebar">
 
-    <!-- This is needed to prevent the keyboard from showing up at startup -->
-   <LinearLayout
+    <!-- Prevent SearchView from auto-grabbing focus / opening keyboard at launch -->
+    <LinearLayout
         android:focusable="true"
         android:focusableInTouchMode="true"
         android:layout_width="0px"
         android:layout_height="0px"
         tools:ignore="UselessLeaf" />
 
-    <!-- activity view -->
-
+    <!-- Main activity view -->
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:id="@+id/coordLayout"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical" >
+        android:background="@color/haoke_canvas_light"
+        android:orientation="vertical">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/gridview"
@@ -38,105 +38,372 @@
             app:fastScrollVerticalThumbDrawable="@drawable/thumb_drawable"
             app:fastScrollVerticalTrackDrawable="@drawable/line_drawable"
             app:layout_behavior="@string/appbar_scrolling_view_behavior"
-            android:paddingBottom="154dip"
+            android:paddingBottom="116dp"
+            android:paddingTop="4dp"
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
-            android:background="@color/mupen_black"
-            />
+            android:background="@color/haoke_canvas_light" />
 
+        <!-- Legacy fallback id kept hidden when onboarding card is active -->
         <ImageView
             android:id="@+id/gallery_empty_icon"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:src="@drawable/ic_n64_controller"
+            android:visibility="gone"
+            android:src="@mipmap/ic_launcher"
             tools:ignore="ContentDescription" />
 
+        <!-- Style B Empty-State Onboarding Card -->
+        <LinearLayout
+            android:id="@+id/gallery_empty_onboarding"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginStart="22dp"
+            android:layout_marginEnd="22dp"
+            android:layout_marginTop="44dp"
+            android:background="@drawable/bg_onboarding_card"
+            android:elevation="3dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="22dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_marginBottom="14dp"
+                android:src="@mipmap/ic_launcher"
+                tools:ignore="ContentDescription" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/onboarding_title"
+                android:textColor="@color/haoke_text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="18dp"
+                android:gravity="center"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/onboarding_subtitle"
+                android:textColor="@color/haoke_text_secondary"
+                android:textSize="12.5sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnOnboardScanRoms"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_btn_primary"
+                android:stateListAnimator="@null"
+                android:text="@string/onboarding_scanRoms"
+                android:textAllCaps="false"
+                android:textColor="@color/haoke_text_on_dark"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnOnboardTouchProfiles"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:stateListAnimator="@null"
+                android:text="@string/onboarding_touchProfiles"
+                android:textAllCaps="false"
+                android:textColor="@color/haoke_text_primary"
+                android:textSize="13.5sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnOnboardBackupSettings"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:stateListAnimator="@null"
+                android:text="@string/onboarding_backupRestore"
+                android:textAllCaps="false"
+                android:textColor="@color/haoke_text_secondary"
+                android:textSize="13.5sp" />
+        </LinearLayout>
+
+        <!-- Empty Search / Filter State -->
+        <LinearLayout
+            android:id="@+id/gallery_empty_filtered"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginStart="28dp"
+            android:layout_marginEnd="28dp"
+            android:background="@drawable/bg_onboarding_card"
+            android:elevation="2dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="20dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/gallery_empty_filtered_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/gallery_emptyFiltered"
+                android:textColor="@color/haoke_text_secondary"
+                android:textSize="14sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnClearFilterSearch"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:stateListAnimator="@null"
+                android:text="@string/gallery_clearFilterAction"
+                android:textAllCaps="false"
+                android:textColor="@color/haoke_text_primary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Style B Seamless Top Header + Search Capsule + Filter Chips -->
         <com.google.android.material.appbar.AppBarLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:elevation="0dp"
-            android:background="@drawable/bg_black_gradient">
+            android:background="@color/haoke_canvas_light">
 
             <androidx.appcompat.widget.Toolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:contentInsetStart="0dp"
+                app:contentInsetEnd="0dp"
                 app:layout_collapseMode="pin"
                 app:layout_scrollFlags="scroll|enterAlways|snap"
-                android:background="@color/mupen_black"
+                android:background="@color/haoke_canvas_light"
                 android:minHeight="?attr/actionBarSize">
 
-                <androidx.constraintlayout.widget.ConstraintLayout
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_margin="12dp"
-                    android:background="@drawable/bg_search_bar">
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-                    <ImageButton
-                        android:id="@+id/menuItem_openDrawer"
-                        android:layout_width="48dp"
+                    <!-- Row 1: Hamburger + Brand Title + Iconic N64 4-Color Hardware Dots -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="18dp">
+
+                        <ImageButton
+                            android:id="@+id/menuItem_openDrawer"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/actionOpenMenu"
+                            android:nextFocusDown="@id/menuItem_search"
+                            android:nextFocusRight="@id/menuItem_search"
+                            android:onClick="onOpenDrawerButtonClicked"
+                            android:src="@drawable/ic_drawer_open" />
+
+                        <TextView
+                            android:id="@+id/headerBrandTitle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="8dp"
+                            android:text="@string/app_name"
+                            android:textColor="@color/haoke_text_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            tools:ignore="UselessParent">
+
+                            <View
+                                android:layout_width="6.5dp"
+                                android:layout_height="6.5dp"
+                                android:layout_marginEnd="4dp"
+                                android:background="@drawable/bg_dot_n64_red" />
+
+                            <View
+                                android:layout_width="6.5dp"
+                                android:layout_height="6.5dp"
+                                android:layout_marginEnd="4dp"
+                                android:background="@drawable/bg_dot_n64_green" />
+
+                            <View
+                                android:layout_width="6.5dp"
+                                android:layout_height="6.5dp"
+                                android:layout_marginEnd="4dp"
+                                android:background="@drawable/bg_dot_n64_blue" />
+
+                            <View
+                                android:layout_width="6.5dp"
+                                android:layout_height="6.5dp"
+                                android:background="@drawable/bg_dot_n64_yellow" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Row 2: Crisp White Tactile Search Capsule -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_search_bar"
+                        android:elevation="1dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="6dp">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:src="@drawable/ic_search_warm"
+                            tools:ignore="ContentDescription" />
+
+                        <androidx.appcompat.widget.SearchView
+                            android:id="@+id/menuItem_search"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusDown="@id/gridview"
+                            android:nextFocusLeft="@id/menuItem_openDrawer"
+                            android:textColorHint="@color/haoke_text_secondary"
+                            app:iconifiedByDefault="false"
+                            app:queryBackground="@drawable/bg_transparent"
+                            app:queryHint="@string/actionSearchRoms"
+                            app:searchIcon="@null" />
+                    </LinearLayout>
+
+                    <!-- Row 3: Tactile Filter Chips (All | Favorites | Recent) -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toStartOf="@id/menuItem_search"
-                        app:layout_constraintTop_toTopOf="@id/menuItem_search"
-                        app:layout_constraintBottom_toBottomOf="@id/menuItem_search"
-                        app:layout_constraintHorizontal_bias="0"
-                        android:nextFocusRight="@id/menuItem_search"
-                        android:nextFocusDown="@id/gridview"
-                        style="?attr/actionButtonStyle"
-                        android:backgroundTint="#00ffffff"
-                        android:src="@drawable/ic_drawer_open"
-                        android:onClick="onOpenDrawerButtonClicked"
-                        android:contentDescription="@string/actionOpenMenu" />
+                        android:clipToPadding="false"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="8dp"
+                        android:scrollbars="none">
 
-                    <androidx.appcompat.widget.SearchView
-                        android:id="@+id/menuItem_search"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintStart_toEndOf="@id/menuItem_openDrawer"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        android:nextFocusLeft="@id/menuItem_openDrawer"
-                        android:nextFocusDown="@id/gridview"
-                        app:queryHint="@string/actionSearchRoms"
-                        android:textColorHint="@color/gray3"
-                        app:queryBackground="@drawable/bg_transparent"
-                        app:iconifiedByDefault="false"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        app:searchIcon="@null" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
 
-                </androidx.constraintlayout.widget.ConstraintLayout>
+                            <TextView
+                                android:id="@+id/chipFilterAll"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_chip_selected"
+                                android:paddingStart="14dp"
+                                android:paddingTop="6dp"
+                                android:paddingEnd="14dp"
+                                android:paddingBottom="6dp"
+                                android:textColor="@color/haoke_text_on_dark"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/chipFilterFavorites"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_chip_unselected"
+                                android:paddingStart="14dp"
+                                android:paddingTop="6dp"
+                                android:paddingEnd="14dp"
+                                android:paddingBottom="6dp"
+                                android:textColor="@color/haoke_text_secondary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/chipFilterRecent"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_chip_unselected"
+                                android:paddingStart="14dp"
+                                android:paddingTop="6dp"
+                                android:paddingEnd="14dp"
+                                android:paddingBottom="6dp"
+                                android:textColor="@color/haoke_text_secondary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
+
+                </LinearLayout>
 
             </androidx.appcompat.widget.Toolbar>
 
         </com.google.android.material.appbar.AppBarLayout>
 
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
+        <!-- Subtle bottom alabaster fade scrim -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_bottom_fade"
+            android:clickable="false"
+            android:focusable="false" />
+
+        <!-- Style B Tactile Cobalt Pill Action Button (+ Scan ROMs) -->
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/menuItem_refreshRoms"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="46dp"
             android:layout_gravity="bottom|end"
-            android:layout_marginEnd="24dp"
-            android:layout_marginBottom="24dp"
-            android:nextFocusUp="@id/gridview"
+            android:layout_marginEnd="18dp"
+            android:layout_marginBottom="20dp"
+            android:background="@drawable/bg_fab_pill"
+            android:contentDescription="@string/menuItem_refreshRoms"
+            android:elevation="6dp"
+            android:minWidth="126dp"
             android:nextFocusLeft="@id/gridview"
-            android:background="@color/blue1"
-            app:elevation="5dp"
-            android:elevation="5dp"
-            app:srcCompat="@drawable/ic_fab_refresh_roms"
+            android:nextFocusUp="@id/gridview"
             android:onClick="onFabRefreshRomsClick"
-            android:contentDescription="@string/menuItem_refreshRoms" />
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:stateListAnimator="@null"
+            android:text="@string/fab_scanRomsPill"
+            android:textAllCaps="false"
+            android:textColor="@color/haoke_text_on_dark"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
-    <!-- navigation drawer -->
-
+    <!-- Navigation Drawer -->
     <RelativeLayout
-        android:layout_width="280dip"
+        android:layout_width="284dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
+        android:background="@color/haoke_surface_card"
         android:fitsSystemWindows="true"
         style="@style/MupenTheme_Dark_Sidebar">
 

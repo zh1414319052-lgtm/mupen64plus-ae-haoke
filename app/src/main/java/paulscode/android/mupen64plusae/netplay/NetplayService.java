@@ -20,6 +20,8 @@
  */
 package paulscode.android.mupen64plusae.netplay;
 
+
+import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -61,6 +63,11 @@ import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 @SuppressWarnings("FieldCanBeLocal")
 public class NetplayService extends Service
 {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
+    }
+
     public interface NetplayServiceListener
     {
         /**

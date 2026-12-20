@@ -22,10 +22,11 @@ package paulscode.android.mupen64plusae;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Outline;
 import android.graphics.drawable.BitmapDrawable;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
-import androidx.documentfile.provider.DocumentFile;
 import androidx.recyclerview.widget.RecyclerView;
 
 import android.net.Uri;
@@ -33,10 +34,13 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.View.OnLongClickListener;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -48,7 +52,8 @@ import java.util.List;
 
 import paulscode.android.mupen64plusae.task.LoadBitmapTask;
 import paulscode.android.mupen64plusae.util.CountryCode;
-import paulscode.android.mupen64plusae.util.FileUtil;
+import paulscode.android.mupen64plusae.util.LibraryMetadataStore;
+import paulscode.android.mupen64plusae.util.N64ChineseTitles;
 
 @SuppressWarnings("WeakerAccess")
 public class GalleryItem
@@ -67,9 +72,25 @@ public class GalleryItem
     public final boolean isHeading;
     public BitmapDrawable artBitmap;
     public final float scale;
-    
+    public final String chineseTitle;
+    public final boolean showChineseTitle;
+    public final boolean isFavorite;
+    public final long playSeconds;
+    private final String cachedLabel;
+    private final String primaryLabel;
+    private final String secondaryLabel;
+    private final String formattedPlayTime;
+
     public GalleryItem(Context context, String md5, String crc, String headerName, CountryCode countryCode, String goodName,
                        String displayName, String romUri, String zipUri, String artPath, int lastPlayed, float scale )
+    {
+        this(context, md5, crc, headerName, countryCode, goodName, displayName, romUri, zipUri, artPath, lastPlayed, scale,
+                null, false, false, 0L);
+    }
+
+    public GalleryItem(Context context, String md5, String crc, String headerName, CountryCode countryCode, String goodName,
+                       String displayName, String romUri, String zipUri, String artPath, int lastPlayed, float scale,
+                       String chineseTitle, boolean showChineseTitle, boolean isFavorite, long playSeconds )
     {
         this.md5 = md5;
         this.crc = crc;
@@ -85,6 +106,20 @@ public class GalleryItem
         this.scale = scale;
         this.romUri = romUri;
         this.zipUri = zipUri;
+        this.chineseTitle = chineseTitle;
+        this.showChineseTitle = showChineseTitle;
+        this.isFavorite = isFavorite;
+        this.playSeconds = Math.max(0L, playSeconds);
+        this.cachedLabel = computeLabel(context, goodName, displayName, romUri);
+        boolean useChinesePrimary = showChineseTitle && !TextUtils.isEmpty(chineseTitle) && N64ChineseTitles.isChineseUi(context);
+        if (useChinesePrimary && !chineseTitle.equalsIgnoreCase(this.cachedLabel)) {
+            this.primaryLabel = chineseTitle;
+            this.secondaryLabel = this.cachedLabel;
+        } else {
+            this.primaryLabel = this.cachedLabel;
+            this.secondaryLabel = "";
+        }
+        this.formattedPlayTime = LibraryMetadataStore.formatPlayTime(context, this.playSeconds);
     }
     
     GalleryItem( Context context, String headingName)
@@ -103,6 +138,54 @@ public class GalleryItem
         this.romUri = null;
         this.zipUri = null;
         this.scale = 1.0f;
+        this.chineseTitle = null;
+        this.showChineseTitle = false;
+        this.isFavorite = false;
+        this.playSeconds = 0L;
+        this.cachedLabel = headingName != null ? headingName : "";
+        this.primaryLabel = this.cachedLabel;
+        this.secondaryLabel = "";
+        this.formattedPlayTime = "";
+    }
+
+    public String getPrimaryTitle() {
+        return primaryLabel;
+    }
+
+    public String getSecondaryTitle() {
+        return secondaryLabel;
+    }
+
+    public String getFormattedPlayTime() {
+        return formattedPlayTime;
+    }
+
+    private static String computeLabel(Context ctx, String goodName, String displayName, String romUri) {
+        if (!TextUtils.isEmpty(displayName)) {
+            return displayName;
+        }
+        if (!TextUtils.isEmpty(goodName)) {
+            return goodName;
+        }
+        if (!TextUtils.isEmpty(romUri)) {
+            Uri uri = Uri.parse(romUri);
+            String lastSegment = uri.getLastPathSegment();
+            if (!TextUtils.isEmpty(lastSegment)) {
+                int slash = lastSegment.lastIndexOf('/');
+                String candidate = slash >= 0 ? lastSegment.substring(slash + 1) : lastSegment;
+                int colon = candidate.lastIndexOf(':');
+                if (colon >= 0 && colon + 1 < candidate.length()) {
+                    candidate = candidate.substring(colon + 1);
+                }
+                if (!TextUtils.isEmpty(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        if (ctx != null) {
+            return ctx.getString(R.string.gallery_unknownFile);
+        }
+        return "Unknown file";
     }
     
     void loadBitmap(Context context)
@@ -117,17 +200,7 @@ public class GalleryItem
     @NonNull
     public String toString()
     {
-        if( !TextUtils.isEmpty( goodName ) )
-            return displayName;
-        else if( !TextUtils.isEmpty( romUri ) && context.get() != null) {
-            DocumentFile file = FileUtil.getDocumentFileSingle(context.get(), Uri.parse(romUri));
-            String romName = file == null ? null : file.getName();
-            if (romName == null) {
-                romName = "unknown file";
-            }
-            return romName;
-        }else
-            return "unknown file";
+        return cachedLabel;
     }
     
     public static class NameComparator implements Comparator<GalleryItem>
@@ -165,11 +238,64 @@ public class GalleryItem
     {
         public GalleryItem item;
         private final WeakReference<Activity> mActivity;
+        final ImageView artView;
+        final View artContainer;
+        final TextView titleView;
+        final TextView subtitleView;
+        final TextView playtimeView;
+        final TextView favoriteBadgeView;
+        final LinearLayout containerLayout;
+        final View cardContainer;
+        final LinearLayout infoLayout;
         
         ViewHolder( WeakReference<Activity> activity, View view)
         {
             super( view );
             mActivity = activity;
+            artView = view.findViewById( R.id.imageArt );
+            artContainer = view.findViewById( R.id.artContainer );
+            titleView = view.findViewById( R.id.text1 );
+            subtitleView = view.findViewById( R.id.textSubtitle );
+            playtimeView = view.findViewById( R.id.textPlaytime );
+            favoriteBadgeView = view.findViewById( R.id.badgeFavorite );
+            containerLayout = view.findViewById( R.id.galleryItem );
+            cardContainer = view.findViewById( R.id.cardContainer );
+            infoLayout = view.findViewById( R.id.info );
+            if (artView != null) {
+                final float cornerPx = 9f * view.getResources().getDisplayMetrics().density;
+                artView.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View v, Outline outline) {
+                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cornerPx);
+                    }
+                });
+                artView.setClipToOutline(true);
+            }
+            if (cardContainer != null) {
+                final DecelerateInterpolator interp = new DecelerateInterpolator(1.6f);
+                view.setOnTouchListener((v, event) -> {
+                    if (item == null || item.isHeading) {
+                        return false;
+                    }
+                    float scaleFactor = Settings.Global.getFloat(
+                            v.getContext().getContentResolver(),
+                            Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+                    if (scaleFactor <= 0f) {
+                        return false;
+                    }
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        cardContainer.animate().cancel();
+                        cardContainer.animate().scaleX(0.975f).scaleY(0.975f)
+                                .setDuration(90L).setInterpolator(interp).start();
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        cardContainer.animate().cancel();
+                        cardContainer.animate().scaleX(1f).scaleY(1f)
+                                .setDuration(150L).setInterpolator(interp).start();
+                    }
+                    return false;
+                });
+            }
             view.setOnClickListener( this );
             view.setOnLongClickListener( this );
         }
@@ -178,14 +304,14 @@ public class GalleryItem
         @Override
         public String toString()
         {
-            return item.toString();
+            return item != null ? item.toString() : "";
         }
         
         @Override
         public void onClick( View view )
         {
             Context tempContext = mActivity.get();
-            if ( tempContext instanceof GalleryActivity )
+            if ( tempContext instanceof GalleryActivity && item != null )
             {
                 GalleryActivity activity = (GalleryActivity) tempContext;
                 activity.onGalleryItemClick( item );
@@ -197,7 +323,7 @@ public class GalleryItem
         {
             Context tempContext = mActivity.get();
 
-            if ( tempContext instanceof GalleryActivity )
+            if ( tempContext instanceof GalleryActivity && item != null )
             {
                 GalleryActivity activity = (GalleryActivity) tempContext;
                 return activity.onGalleryItemLongClick( item );
@@ -211,12 +337,31 @@ public class GalleryItem
         private final WeakReference<Activity> mActivity;
         private final List<GalleryItem> mObjects;
         private final LoadBitmapTask mLoadBitMapTask;
+        private final boolean mOwnsBitmapTask;
         
         public Adapter( Activity activity, List<GalleryItem> objects )
         {
+            this(activity, objects, null);
+        }
+
+        public Adapter( Activity activity, List<GalleryItem> objects, LoadBitmapTask sharedBitmapTask )
+        {
             mActivity = new WeakReference<>(activity);
             mObjects = objects;
-            mLoadBitMapTask = new LoadBitmapTask(activity);
+            if (sharedBitmapTask != null) {
+                mLoadBitMapTask = sharedBitmapTask;
+                mOwnsBitmapTask = false;
+            } else {
+                mLoadBitMapTask = new LoadBitmapTask(activity);
+                mOwnsBitmapTask = true;
+            }
+        }
+
+        public void shutdown()
+        {
+            if (mOwnsBitmapTask) {
+                mLoadBitMapTask.Shutdown();
+            }
         }
         
         @Override
@@ -228,7 +373,11 @@ public class GalleryItem
         @Override
         public long getItemId( int position )
         {
-            return 0;
+            GalleryItem item = mObjects.get(position);
+            if (item == null) {
+                return position;
+            }
+            return (item.isHeading ? "H:" + item.displayName : "G:" + item.md5).hashCode();
         }
         
         @Override
@@ -240,64 +389,135 @@ public class GalleryItem
         @Override
         public void onBindViewHolder(@NonNull ViewHolder holder, int position )
         {
-            // Clear the now-offscreen bitmap to conserve memory, also cancel any tasks reading the bitmap
             if( holder.item != null )
             {
                 mLoadBitMapTask.cancel(holder.hashCode());
             }
 
-            // Called by RecyclerView to display the data at the specified position.
             View view = holder.itemView;
             GalleryItem item = mObjects.get( position );
             holder.item = item;
             
-            if( item != null )
+            if( item != null && holder.titleView != null && holder.artView != null && holder.containerLayout != null )
             {
-                ImageView artView = view.findViewById( R.id.imageArt );
-                
-                TextView tv1 = view.findViewById( R.id.text1 );
-                tv1.setText( item.toString() );
+                holder.titleView.setText( item.getPrimaryTitle() );
 
                 Activity tempActivity = mActivity.get();
 
-                if (tempActivity != null) {
-                    LinearLayout linearLayout = view.findViewById( R.id.galleryItem );
+                if (tempActivity instanceof GalleryActivity) {
                     GalleryActivity activity = (GalleryActivity) tempActivity;
 
                     if( item.isHeading )
                     {
-                        tv1.setText( item.toString().toUpperCase() );
-                        tv1.setGravity(Gravity.BOTTOM);
+                        holder.titleView.setText( item.getPrimaryTitle().toUpperCase() );
+                        holder.titleView.setGravity(Gravity.BOTTOM);
+                        holder.titleView.setMaxLines(1);
                         view.setClickable( false );
                         view.setLongClickable( false );
-                        linearLayout.setPadding( 0, 0, 0, 0 );
-                        tv1.setPadding( 25, 10, 0, 0 );
-                        tv1.setTextSize( TypedValue.COMPLEX_UNIT_DIP, 14.5f );
-                        tv1.setLetterSpacing(0.1f);
-                        artView.setVisibility( View.GONE );
+                        holder.containerLayout.setPadding( 0, 0, 0, 0 );
+                        if (holder.cardContainer != null) {
+                            holder.cardContainer.setBackground(null);
+                            holder.cardContainer.setElevation(0f);
+                            holder.cardContainer.setPadding(0, 0, 0, 0);
+                        }
+                        int padH = (int) (8 * activity.getResources().getDisplayMetrics().density);
+                        int padTop = (int) (14 * activity.getResources().getDisplayMetrics().density);
+                        int padBot = (int) (6 * activity.getResources().getDisplayMetrics().density);
+                        holder.titleView.setPadding( padH, padTop, padH, padBot );
+                        holder.titleView.setTextSize( TypedValue.COMPLEX_UNIT_SP, 12.5f );
+                        holder.titleView.setLetterSpacing(0.06f);
+                        holder.titleView.setTextColor(activity.getColor(R.color.haoke_text_secondary));
+                        holder.artView.setTag(null);
+                        if (holder.artContainer != null) {
+                            holder.artContainer.setVisibility( View.GONE );
+                        } else {
+                            holder.artView.setVisibility( View.GONE );
+                        }
+                        if (holder.subtitleView != null) {
+                            holder.subtitleView.setVisibility( View.GONE );
+                        }
+                        if (holder.playtimeView != null) {
+                            holder.playtimeView.setVisibility( View.GONE );
+                        }
+                        if (holder.favoriteBadgeView != null) {
+                            holder.favoriteBadgeView.setVisibility( View.GONE );
+                        }
+                        if (holder.infoLayout != null) {
+                            holder.infoLayout.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
+                            holder.infoLayout.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                        }
                     }
                     else
                     {
                         view.setClickable( true );
                         view.setLongClickable( true );
-                        linearLayout.setPadding( activity.galleryHalfSpacing,
+                        holder.containerLayout.setPadding( activity.galleryHalfSpacing,
                                 activity.galleryHalfSpacing, activity.galleryHalfSpacing,
                                 activity.galleryHalfSpacing );
-                        tv1.setPadding( 0, 0, 0, 0 );
-                        tv1.setTextSize( TypedValue.COMPLEX_UNIT_DIP, 13.0f*item.scale );
-                        artView.setVisibility( View.VISIBLE );
+                        if (holder.cardContainer != null) {
+                            float dp = activity.getResources().getDisplayMetrics().density;
+                            int cardPad = (int) (7 * dp);
+                            holder.cardContainer.setBackgroundResource(R.drawable.bg_gallery_card);
+                            holder.cardContainer.setElevation(2f * dp);
+                            holder.cardContainer.setPadding(cardPad, cardPad, cardPad, cardPad);
+                            holder.cardContainer.setScaleX(1f);
+                            holder.cardContainer.setScaleY(1f);
+                        }
+                        holder.titleView.setPadding( 0, 0, 0, 0 );
+                        holder.titleView.setGravity(Gravity.START | Gravity.TOP);
+                        holder.titleView.setMaxLines(2);
+                        holder.titleView.setLetterSpacing(0f);
+                        holder.titleView.setTextColor(activity.getColor(R.color.haoke_text_primary));
+                        holder.titleView.setTextSize( TypedValue.COMPLEX_UNIT_SP, Math.max(11.5f, Math.min(16.0f, 13.0f * item.scale)) );
+                        if (holder.artContainer != null) {
+                            holder.artContainer.setVisibility( View.VISIBLE );
+                        }
+                        holder.artView.setVisibility( View.VISIBLE );
 
-                        artView.setImageResource( R.drawable.default_coverart );
+                        int targetWidth = activity.galleryWidth;
+                        int targetHeight = activity.galleryAspectRatio > 0f
+                                ? (int) (activity.galleryWidth / activity.galleryAspectRatio)
+                                : targetWidth;
 
-                        //Load the real cover art in a background task
-                        mLoadBitMapTask.loadInBackGround(holder.hashCode(), item.artPath, artView);
+                        if (holder.artContainer != null) {
+                            holder.artContainer.getLayoutParams().width = targetWidth;
+                            holder.artContainer.getLayoutParams().height = targetHeight;
+                        }
+                        holder.artView.getLayoutParams().width = targetWidth;
+                        holder.artView.getLayoutParams().height = targetHeight;
 
-                        artView.getLayoutParams().width = activity.galleryWidth;
-                        artView.getLayoutParams().height = (int) ( activity.galleryWidth / activity.galleryAspectRatio );
+                        holder.artView.setTag(null);
+                        holder.artView.setImageResource( R.drawable.default_coverart );
 
-                        LinearLayout layout = view.findViewById( R.id.info );
-                        layout.getLayoutParams().width = activity.galleryWidth;
-                        layout.getLayoutParams().height = (int)(activity.getResources().getDimension( R.dimen.galleryTextHeight )*item.scale);
+                        // Load sampled cover art asynchronously (with in-memory LRU cache)
+                        mLoadBitMapTask.loadInBackGround(holder.hashCode(), item.artPath, holder.artView, targetWidth, targetHeight);
+
+                        if (holder.favoriteBadgeView != null) {
+                            holder.favoriteBadgeView.setVisibility(item.isFavorite ? View.VISIBLE : View.GONE);
+                        }
+
+                        if (holder.subtitleView != null) {
+                            if (!TextUtils.isEmpty(item.getSecondaryTitle())) {
+                                holder.subtitleView.setText(item.getSecondaryTitle());
+                                holder.subtitleView.setVisibility(View.VISIBLE);
+                            } else {
+                                holder.subtitleView.setVisibility(View.GONE);
+                            }
+                        }
+
+                        if (holder.playtimeView != null) {
+                            if (!TextUtils.isEmpty(item.getFormattedPlayTime())) {
+                                holder.playtimeView.setText(item.getFormattedPlayTime());
+                                holder.playtimeView.setVisibility(View.VISIBLE);
+                            } else {
+                                holder.playtimeView.setVisibility(View.GONE);
+                            }
+                        }
+
+                        if (holder.infoLayout != null) {
+                            holder.infoLayout.getLayoutParams().width = targetWidth;
+                            holder.infoLayout.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                        }
                     }
                 }
             }
@@ -307,15 +527,8 @@ public class GalleryItem
         public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType )
         {
             Context tempActivity = mActivity.get();
-            LayoutInflater inflater = (LayoutInflater) tempActivity
-                    .getSystemService( Context.LAYOUT_INFLATER_SERVICE );
-
-            View view;
-            if (inflater != null) {
-                view = inflater.inflate( R.layout.gallery_item_adapter, parent, false );
-            } else {
-                view = new View(tempActivity, null);
-            }
+            LayoutInflater inflater = tempActivity != null ? LayoutInflater.from(tempActivity) : LayoutInflater.from(parent.getContext());
+            View view = inflater.inflate( R.layout.gallery_item_adapter, parent, false );
             return new ViewHolder( mActivity, view );
         }
     }

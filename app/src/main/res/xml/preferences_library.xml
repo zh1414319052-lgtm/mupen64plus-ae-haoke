@@ -64,6 +64,11 @@
         android:key="showFullNames"
         android:summary="@string/showFullNames_summary"
         android:title="@string/showFullNames_title" />
+    <androidx.preference.CheckBoxPreference
+        android:defaultValue="true"
+        android:key="showChineseRomTitles"
+        android:summary="@string/showChineseRomTitles_summary"
+        android:title="@string/showChineseRomTitles_title" />
     <paulscode.android.mupen64plusae.preference.SeekBarPreference
         android:defaultValue="100"
         android:key="libraryArtScale"

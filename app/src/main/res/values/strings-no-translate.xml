@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Proper names, trademarks, etc. -->
-    <string name="app_name" translatable="false">M64Plus AE</string>
-
     <!-- Web links, email addresses, etc. -->
     <string name="uri_forum" translatable="false">http://www.paulscode.com/forum/index.php?topic=197.msg3018#msg3018</string>
     <string name="uri_bugReport" translatable="false">http://github.com/mupen64plus-ae/mupen64plus-ae/discussions</string>
     <string name="uri_credits" translatable="false">http://www.paulscode.com/forum/index.php?topic=836.msg7873#msg7873</string>
+    <string name="uri_haokeTools" translatable="false">https://haoke.org</string>
     <string name="assetExtractor_uriHelp" translatable="false">tinyurl.com/bfbb4jc</string>
 
     <!-- Strings only seen in the eclipse editor -->

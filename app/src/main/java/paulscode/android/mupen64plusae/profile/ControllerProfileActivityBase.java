@@ -100,14 +100,7 @@ public abstract class ControllerProfileActivityBase extends AppCompatActivity im
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
 
     @Override
@@ -154,10 +147,12 @@ public abstract class ControllerProfileActivityBase extends AppCompatActivity im
             Toolbar toolbar = findViewById(R.id.toolbar);
 
             // Set the title of the activity
-            if (TextUtils.isEmpty(mProfile.comment))
-                toolbar.setTitle(mProfile.name);
+            String displayName = BuiltinProfileLocalization.getDisplayName(this, mProfile);
+            String displayComment = BuiltinProfileLocalization.getDisplayComment(this, mProfile);
+            if (TextUtils.isEmpty(displayComment))
+                toolbar.setTitle(displayName);
             else
-                toolbar.setTitle(mProfile.name + " : " + mProfile.comment);
+                toolbar.setTitle(displayName + " : " + displayComment);
 
             setSupportActionBar(toolbar);
 

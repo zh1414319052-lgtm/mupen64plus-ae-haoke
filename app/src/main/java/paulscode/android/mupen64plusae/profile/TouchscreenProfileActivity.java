@@ -38,9 +38,14 @@ import android.view.View;
 import android.view.View.OnTouchListener;
 import android.widget.CheckBox;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.FragmentManager;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
 
 import org.apache.commons.lang3.ArrayUtils;
 import paulscode.android.mupen64plusae.R;
@@ -60,6 +65,7 @@ import paulscode.android.mupen64plusae.persistent.ConfigFile.ConfigSection;
 import paulscode.android.mupen64plusae.persistent.GlobalPrefs;
 import paulscode.android.mupen64plusae.util.DisplayWrapper;
 import paulscode.android.mupen64plusae.util.LocaleContextWrapper;
+import paulscode.android.mupen64plusae.util.Notifier;
 
 public class TouchscreenProfileActivity extends AppCompatActivity implements OnTouchListener, OnDialogMenuItemSelectedListener
 {
@@ -95,8 +101,18 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
     private static final int DISABLED_ASSET_POS = -1;
     
     // Touchscreen profile objects
+    private AppData mAppData;
     private ConfigFile mConfigFile;
     private Profile mProfile;
+
+    // Editor enhancements: Undo stack & 5% grid snap
+    private static final int MAX_UNDO_STEPS = 30;
+    private static final int GRID_SNAP_STEP = 5;
+    private final Deque<Map<String, String>> mUndoStack = new ArrayDeque<>();
+    private boolean mGridSnapEnabled = false;
+    private boolean mDragSnapshotSaved = false;
+    private TextView mBtnSnap;
+    private TextView mBtnUndo;
     
     // User preferences wrapper
     private GlobalPrefs mGlobalPrefs;
@@ -127,14 +143,7 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if(TextUtils.isEmpty(LocaleContextWrapper.getLocalCode()))
-        {
-            super.attachBaseContext(newBase);
-        }
-        else
-        {
-            super.attachBaseContext(LocaleContextWrapper.wrap(newBase,LocaleContextWrapper.getLocalCode()));
-        }
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase));
     }
     
     @SuppressLint( "ClickableViewAccessibility" )
@@ -144,8 +153,8 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         super.onCreate( savedInstanceState );
         
         // Get the user preferences wrapper
-        AppData appData = new AppData(this);
-        mGlobalPrefs = new GlobalPrefs( this, appData);
+        mAppData = new AppData(this);
+        mGlobalPrefs = new GlobalPrefs( this, mAppData);
         
         // Load the profile; fail fast if there are any programmer usage errors
         Bundle extras = getIntent().getExtras();
@@ -198,9 +207,103 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         mTouchscreenMap = new VisibleTouchMap( getResources() );
         mOverlay.setOnTouchListener( this );
 
+        initEditorToolbar();
+
         mPopupBeingShown = false;
 
         hideSystemBars();
+    }
+
+    private void initEditorToolbar() {
+        mBtnSnap = findViewById(R.id.btnEditorSnap);
+        mBtnUndo = findViewById(R.id.btnEditorUndo);
+        TextView btnReset = findViewById(R.id.btnEditorReset);
+        TextView btnMenu = findViewById(R.id.btnEditorMenu);
+
+        if (mBtnSnap != null) {
+            mBtnSnap.setOnClickListener(v -> {
+                mGridSnapEnabled = !mGridSnapEnabled;
+                mOverlay.setEditorGridEnabled(mGridSnapEnabled);
+                updateEditorToolbarState();
+                Notifier.showToast(this, mGridSnapEnabled
+                        ? R.string.touchEditor_gridSnapOn
+                        : R.string.touchEditor_gridSnapOff);
+            });
+        }
+        if (mBtnUndo != null) {
+            mBtnUndo.setOnClickListener(v -> performUndo());
+        }
+        if (btnReset != null) {
+            btnReset.setOnClickListener(v -> promptResetLayout());
+        }
+        if (btnMenu != null) {
+            btnMenu.setOnClickListener(v -> openEditorMenu());
+        }
+        updateEditorToolbarState();
+    }
+
+    private void updateEditorToolbarState() {
+        if (mBtnSnap != null) {
+            mBtnSnap.setBackgroundResource(mGridSnapEnabled ? R.drawable.bg_chip_selected : R.drawable.bg_hud_pill);
+            mBtnSnap.setTextColor(getColor(mGridSnapEnabled ? R.color.haoke_text_on_dark : R.color.haoke_hud_text_secondary));
+        }
+        if (mBtnUndo != null) {
+            boolean canUndo = !mUndoStack.isEmpty();
+            mBtnUndo.setEnabled(canUndo);
+            mBtnUndo.setAlpha(canUndo ? 1.0f : 0.45f);
+        }
+    }
+
+    private void pushUndoSnapshot() {
+        if (mProfile == null) {
+            return;
+        }
+        mUndoStack.push(mProfile.snapshotData());
+        while (mUndoStack.size() > MAX_UNDO_STEPS) {
+            mUndoStack.removeLast();
+        }
+        updateEditorToolbarState();
+    }
+
+    private void performUndo() {
+        if (mUndoStack.isEmpty() || mProfile == null) {
+            return;
+        }
+        Map<String, String> prev = mUndoStack.pop();
+        mProfile.restoreData(prev);
+        refresh();
+        updateEditorToolbarState();
+        Notifier.showToast(this, R.string.touchEditor_undone);
+    }
+
+    private void promptResetLayout() {
+        new Builder(this)
+                .setTitle(R.string.confirm_title)
+                .setMessage(R.string.touchEditor_resetConfirm)
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    pushUndoSnapshot();
+                    ConfigFile builtin = mAppData.GetTouchscreenProfilesConfig();
+                    ConfigSection template = builtin != null ? builtin.get(GlobalPrefs.DEFAULT_TOUCHSCREEN_PROFILE_DEFAULT) : null;
+                    if (template != null) {
+                        Profile baseline = new Profile(true, template);
+                        Map<String, String> snap = baseline.snapshotData();
+                        snap.put("comment", mProfile.getComment() != null ? mProfile.getComment() : "");
+                        mProfile.restoreData(snap);
+                    }
+                    refresh();
+                    Notifier.showToast(this, R.string.touchEditor_resetDone);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void openEditorMenu() {
+        int resId = R.menu.touchscreen_profile_activity;
+        int stringId = R.string.touchscreenProfileActivity_menuTitle;
+        MenuDialogFragment menuDialogFragment = MenuDialogFragment.newInstance(0,
+                getString(stringId), resId);
+        FragmentManager fm = getSupportFragmentManager();
+        menuDialogFragment.show(fm, STATE_MENU_DIALOG_FRAGMENT);
     }
     
     private void refresh()
@@ -385,6 +488,7 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
 
     private void toggleAsset( String assetName )
     {
+        pushUndoSnapshot();
         // Change the position of the asset to show/hide
         int newPosition = hasAsset( assetName ) ? DISABLED_ASSET_POS : INITIAL_ASSET_POS;
         mProfile.putInt( assetName + TAG_X, newPosition );
@@ -493,6 +597,7 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
             initialY = y;
             dragIndex = TouchMap.UNMAPPED;
             dragging = false;
+            mDragSnapshotSaved = false;
             dragAsset = "";
             
             if( mGlobalPrefs.isImmersiveModeEnabled )
@@ -525,14 +630,7 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
                 }
                 else
                 {
-                    int resId = R.menu.touchscreen_profile_activity;
-                    int stringId = R.string.touchscreenProfileActivity_menuTitle;
-                    
-                    MenuDialogFragment menuDialogFragment = MenuDialogFragment.newInstance(0,
-                       getString(stringId), resId);
-                    
-                    FragmentManager fm = getSupportFragmentManager();
-                    menuDialogFragment.show(fm, STATE_MENU_DIALOG_FRAGMENT);
+                    openEditorMenu();
                 }
             }
             
@@ -557,16 +655,33 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
                     return false;
                 
                 // drag this button or analog stick around
-                
+                if (dragFrame == null) {
+                    return false;
+                }
+                int denomX = mOverlay.getWidth() - (dragFrame.right - dragFrame.left);
+                int denomY = mOverlay.getHeight() - (dragFrame.bottom - dragFrame.top);
+                if (denomX <= 0 || denomY <= 0) {
+                    return false;
+                }
+
                 // calculate the X and Y percentage
-                int newDragX = ( x - ( initialX - dragFrame.left ) ) * 100/( mOverlay.getWidth() - ( dragFrame.right - dragFrame.left ) );
-                int newDragY = ( y - ( initialY - dragFrame.top ) ) * 100/( mOverlay.getHeight() - ( dragFrame.bottom - dragFrame.top ) );
+                int newDragX = ( x - ( initialX - dragFrame.left ) ) * 100 / denomX;
+                int newDragY = ( y - ( initialY - dragFrame.top ) ) * 100 / denomY;
+
+                if (mGridSnapEnabled) {
+                    newDragX = Math.round(newDragX / (float) GRID_SNAP_STEP) * GRID_SNAP_STEP;
+                    newDragY = Math.round(newDragY / (float) GRID_SNAP_STEP) * GRID_SNAP_STEP;
+                }
 
                 newDragX = Math.min( Math.max( newDragX, 0 ), 110 );
                 newDragY = Math.min( Math.max( newDragY, 0 ), 110 );
                 
                 if ( newDragX != dragX || newDragY != dragY )
                 {
+                    if (!mDragSnapshotSaved) {
+                        pushUndoSnapshot();
+                        mDragSnapshotSaved = true;
+                    }
                     dragX = newDragX;
                     dragY = newDragY;
                     mProfile.put( dragAsset + TAG_X, String.valueOf( newDragX ) );
@@ -626,6 +741,7 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         }
 
         mPopupBeingShown = true;
+        final Map<String, String> prePopupSnapshot = mProfile.snapshotData();
         
         // Get the original position of the asset
         final int initialX = mProfile.getInt( assetName + TAG_X, INITIAL_ASSET_POS );
@@ -635,13 +751,14 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         // Inflate the dialog's main view area
         View view = View.inflate( this, R.layout.touchscreen_profile_activity_popup, null );
         
-        // Setup the dialog's compound seekbar widgets
+        // Setup the dialog's compound seekbar widgets (use lightweight reposition on X/Y drag to avoid UI-thread bitmap reload jank)
         final SeekBarGroup posX = new SeekBarGroup( initialX, view, R.id.seekbarX,
                 R.id.buttonXdown, R.id.buttonXup, R.id.textX,
                 getString( R.string.touchscreenProfileActivity_horizontalSlider ),
                 value -> {
                     mProfile.put( assetName + TAG_X, String.valueOf( value ) );
-                    refresh();
+                    mTouchscreenMap.refreshButtonPosition( mProfile, assetName );
+                    mOverlay.postInvalidate();
                 });
         
         final SeekBarGroup posY = new SeekBarGroup( initialY, view, R.id.seekbarY,
@@ -649,7 +766,8 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
                 getString( R.string.touchscreenProfileActivity_verticalSlider ),
                 value -> {
                     mProfile.put( assetName + TAG_Y, String.valueOf( value ) );
-                    refresh();
+                    mTouchscreenMap.refreshButtonPosition( mProfile, assetName );
+                    mOverlay.postInvalidate();
                 });
         
         final SeekBarGroup scale = new SeekBarGroup( initialScale, view, R.id.seekbarScale,
@@ -664,13 +782,17 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         CheckBox hide = view.findViewById( R.id.checkBox_hideJoystick );
         CheckBox invertTouchXAxis = view.findViewById( R.id.checkBox_invertTouchXAxis );
         CheckBox invertTouchYAxis = view.findViewById( R.id.checkBox_invertTouchYAxis );
+        final boolean initialHide = Boolean.parseBoolean(mProfile.get("touchscreenHideAnalogWhenSensor"));
+        final boolean initialInvertX = Boolean.parseBoolean(mProfile.get(INVERT_TOUCH_X_AXIS, "False"));
+        final boolean initialInvertY = Boolean.parseBoolean(mProfile.get(INVERT_TOUCH_Y_AXIS, "False"));
+        final boolean initialHoldable = holdableIndex >= 0 && !getNotHoldable( holdableIndex );
 
 
         if( assetName.equals("analog") )
         {
-            hide.setChecked(Boolean.parseBoolean(mProfile.get("touchscreenHideAnalogWhenSensor")));
-            invertTouchXAxis.setChecked(Boolean.parseBoolean(mProfile.get(INVERT_TOUCH_X_AXIS, "False")));
-            invertTouchYAxis.setChecked(Boolean.parseBoolean(mProfile.get(INVERT_TOUCH_Y_AXIS, "False")));
+            hide.setChecked(initialHide);
+            invertTouchXAxis.setChecked(initialInvertX);
+            invertTouchYAxis.setChecked(initialInvertY);
 
             hide.setOnCheckedChangeListener((buttonView, isChecked) -> mProfile.put("touchscreenHideAnalogWhenSensor", ( isChecked ? "True" : "False" )));
             invertTouchXAxis.setOnCheckedChangeListener((buttonView, isChecked) -> mProfile.put(INVERT_TOUCH_X_AXIS, isChecked ? "True" : "False"));
@@ -692,7 +814,7 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         }
         else
         {
-            holdable.setChecked( !getNotHoldable( holdableIndex ) );
+            holdable.setChecked( initialHoldable );
             holdable.setOnCheckedChangeListener((buttonView, isChecked) -> setNotHoldable( holdableIndex, isChecked ));
         }
         
@@ -700,15 +822,33 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         OnClickListener listener = (dialog, which) -> {
             if( which == DialogInterface.BUTTON_NEGATIVE )
             {
-                // Revert asset to original position if user cancels
+                // Revert asset to original position and flags if user cancels
                 posX.revertValue();
                 posY.revertValue();
                 scale.revertValue();
+                if (assetName.equals("analog")) {
+                    mProfile.put("touchscreenHideAnalogWhenSensor", initialHide ? "True" : "False");
+                    mProfile.put(INVERT_TOUCH_X_AXIS, initialInvertX ? "True" : "False");
+                    mProfile.put(INVERT_TOUCH_Y_AXIS, initialInvertY ? "True" : "False");
+                }
+                if (holdableIndex >= 0) {
+                    setNotHoldable(holdableIndex, initialHoldable);
+                }
             }
             else if( which == DialogInterface.BUTTON_NEUTRAL )
             {
                 // Remove the asset from this profile
                 toggleAsset( assetName );
+            }
+            else if (which == DialogInterface.BUTTON_POSITIVE)
+            {
+                if (!prePopupSnapshot.equals(mProfile.snapshotData())) {
+                    mUndoStack.push(prePopupSnapshot);
+                    while (mUndoStack.size() > MAX_UNDO_STEPS) {
+                        mUndoStack.removeLast();
+                    }
+                    updateEditorToolbarState();
+                }
             }
 
             mPopupBeingShown = false;
@@ -722,6 +862,8 @@ public class TouchscreenProfileActivity extends AppCompatActivity implements OnT
         builder.setNeutralButton( getString( R.string.touchscreenProfileActivity_remove ), listener );
         builder.setPositiveButton( getString( android.R.string.ok ), listener );
         builder.setCancelable( false );
-        builder.create().show();
+        android.app.AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> mPopupBeingShown = false);
+        dialog.show();
     }
 }
