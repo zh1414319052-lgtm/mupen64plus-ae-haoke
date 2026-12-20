@@ -6,6 +6,7 @@
     <item
         android:id="@+id/menuItem_new"
         android:icon="@drawable/ic_plus"
+        app:iconTint="@color/haoke_text_primary"
         app:showAsAction="ifRoom|withText"
         android:title="@string/menuItem_new"
         tools:ignore="UnusedAttribute"/>

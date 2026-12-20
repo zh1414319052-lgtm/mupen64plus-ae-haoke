@@ -213,7 +213,6 @@
                             android:contentDescription="@string/actionOpenMenu"
                             android:nextFocusDown="@id/menuItem_search"
                             android:nextFocusRight="@id/menuItem_search"
-                            android:onClick="onOpenDrawerButtonClicked"
                             android:src="@drawable/ic_drawer_open" />
 
                         <TextView
@@ -386,7 +385,6 @@
             android:minWidth="126dp"
             android:nextFocusLeft="@id/gridview"
             android:nextFocusUp="@id/gridview"
-            android:onClick="onFabRefreshRomsClick"
             android:paddingStart="18dp"
             android:paddingEnd="18dp"
             android:stateListAnimator="@null"

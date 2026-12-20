@@ -98,6 +98,7 @@
     <!-- Single-Layer Style B Light AlertDialog Overlay (No cascading android:background!) -->
     <style name="ThemeOverlay.Haoke.Light.Dialog.Alert" parent="ThemeOverlay.AppCompat.Light">
         <item name="android:windowBackground">@drawable/bg_dialog_surface</item>
+        <item name="android:windowTitleStyle">@style/HaokeDialogTitleLight</item>
         <item name="colorAccent">@color/haoke_accent</item>
         <item name="colorControlActivated">@color/haoke_accent</item>
         <item name="android:textColorPrimary">@color/haoke_text_primary</item>
@@ -105,6 +106,12 @@
         <item name="buttonBarPositiveButtonStyle">@style/HaokeDialogButtonLight</item>
         <item name="buttonBarNegativeButtonStyle">@style/HaokeDialogButtonLight</item>
         <item name="buttonBarNeutralButtonStyle">@style/HaokeDialogButtonMuted</item>
+    </style>
+
+    <style name="HaokeDialogTitleLight" parent="RtlOverlay.DialogWindowTitle.AppCompat">
+        <item name="android:textColor">@color/haoke_text_primary</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="HaokeDialogButtonLight" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">

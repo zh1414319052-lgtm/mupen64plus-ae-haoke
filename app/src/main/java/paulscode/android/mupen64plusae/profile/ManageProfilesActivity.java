@@ -233,6 +233,12 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
     public boolean onCreateOptionsMenu( Menu menu )
     {
         getMenuInflater().inflate( R.menu.profile_activity, menu );
+        MenuItem newItem = menu.findItem(R.id.menuItem_new);
+        if (newItem != null && newItem.getIcon() != null) {
+            android.graphics.drawable.Drawable wrapped = androidx.core.graphics.drawable.DrawableCompat.wrap(newItem.getIcon().mutate());
+            androidx.core.graphics.drawable.DrawableCompat.setTint(wrapped, getColor(R.color.haoke_text_primary));
+            newItem.setIcon(wrapped);
+        }
         return super.onCreateOptionsMenu( menu );
     }
     
@@ -553,12 +559,24 @@ abstract public class ManageProfilesActivity extends AppCompatListActivity imple
                 
                 text1.setText( BuiltinProfileLocalization.getDisplayName(context, item) );
                 text2.setText( BuiltinProfileLocalization.getDisplayComment(context, item) );
-                if (item.name.equals(getDefaultProfile()))
-                    icon.setImageResource( R.drawable.ic_sliders3 );
-                else if( item.name.equals( getSecondaryDefaultProfile() ) )
-                    icon.setImageResource( R.drawable.ic_sliders2 );
-                else
-                    icon.setImageResource( R.drawable.ic_sliders );
+                text1.setTextColor(context.getColor(R.color.haoke_text_primary));
+                text2.setTextColor(context.getColor(R.color.haoke_text_secondary));
+                if (item.name.equals(getDefaultProfile())) {
+                    icon.setImageResource(R.drawable.ic_sliders3);
+                    text1.setTypeface(null, android.graphics.Typeface.BOLD);
+                    androidx.core.widget.ImageViewCompat.setImageTintList(
+                            icon, android.content.res.ColorStateList.valueOf(context.getColor(R.color.haoke_accent)));
+                } else if (item.name.equals(getSecondaryDefaultProfile())) {
+                    icon.setImageResource(R.drawable.ic_sliders2);
+                    text1.setTypeface(null, android.graphics.Typeface.BOLD);
+                    androidx.core.widget.ImageViewCompat.setImageTintList(
+                            icon, android.content.res.ColorStateList.valueOf(context.getColor(R.color.haoke_n64_green)));
+                } else {
+                    icon.setImageResource(R.drawable.ic_sliders);
+                    text1.setTypeface(null, android.graphics.Typeface.NORMAL);
+                    androidx.core.widget.ImageViewCompat.setImageTintList(
+                            icon, android.content.res.ColorStateList.valueOf(context.getColor(R.color.haoke_text_secondary)));
+                }
             }
             return view;
         }

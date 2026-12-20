@@ -9,7 +9,11 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.DialogFragment;
+
+import android.content.res.ColorStateList;
+import android.widget.ImageView;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -146,11 +150,10 @@ public class AppCompatPreferenceFragment extends PreferenceFragmentCompat
     {
         super.onViewCreated(view, savedInstanceState);
 
-        // Set the default white background in the view so as to avoid
-        // transparency
+        // Set Style B warm alabaster background so preference titles remain high-contrast
         Context context = getContext();
         if (context != null) {
-            view.setBackgroundColor(ContextCompat.getColor(context, R.color.mupen_black));
+            view.setBackgroundColor(ContextCompat.getColor(context, R.color.haoke_canvas_light));
         }
 
         if (getActivity() instanceof OnFragmentCreationListener)
@@ -168,6 +171,15 @@ public class AppCompatPreferenceFragment extends PreferenceFragmentCompat
             @Override
             public void onChildViewAttachedToWindow(@NonNull View childView)
             {
+                // Tint legacy white preference icons so they remain clearly visible on Style B light canvas
+                View iconView = childView.findViewById(android.R.id.icon);
+                if (iconView instanceof ImageView && childView.getContext() != null) {
+                    ImageViewCompat.setImageTintList(
+                            (ImageView) iconView,
+                            ColorStateList.valueOf(ContextCompat.getColor(childView.getContext(), R.color.haoke_text_secondary))
+                    );
+                }
+
                 final LinearLayoutManager layoutManager = (LinearLayoutManager)recyclerView.getLayoutManager();
 
                 //Prevent scrolling past the top

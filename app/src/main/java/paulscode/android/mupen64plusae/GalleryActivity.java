@@ -385,9 +385,15 @@ public class GalleryActivity extends AppCompatActivity implements GameSidebarAct
 
         initFilterAndEmptyViews();
 
+        View openDrawerBtn = findViewById(R.id.menuItem_openDrawer);
+        if (openDrawerBtn != null) {
+            openDrawerBtn.setOnClickListener(this::onOpenDrawerButtonClicked);
+        }
+
         View scanPillButton = findViewById(R.id.menuItem_refreshRoms);
 
         if (scanPillButton != null) {
+            scanPillButton.setOnClickListener(this::onFabRefreshRomsClick);
             mGridView.addOnScrollListener(
                     new RecyclerView.OnScrollListener()
                     {

@@ -6,8 +6,8 @@
 - **当前正式版本 / Current Formal Release**: `3.0.249-haoke.3` (`versionCode = 252`, Android `minSdk = 28`, `targetSdk = 36`, ABIs: `arm64-v8a` / `armeabi-v7a` / `x86` / `x86_64`)
 - **正式版包体校验 / Artifact Integrity**:
   - Package / Application ID: `org.mupen64plusae.v3.alpha`
-  - APK Size: `34,285,820 bytes`
-  - APK SHA-256: `c588e26db7d0ed13fb6f36d812b1acd5e132820b7251f897dd18c405e098fec4`
+  - APK Size: `34,286,312 bytes`
+  - APK SHA-256: `790909402c8d3153011d34a52e627fe6ccb92ffafe0e827ede3191be1204a44f`
   - Signing Certificate SHA-256 (`CN=Haoke Tools - Mupen64Plus AE, O=Haoke Tools, C=CN`, RSA-4096): `696f85d9e37da776bec57185a15170bf6c8eb540b04d5a2d4d9138f9b7ff4f34`
 
 ## 本版实际改动 / What's Changed in 3.0.249-haoke.3
@@ -33,7 +33,7 @@
 
 - **单元测试（JVM Unit Tests）**: `:app:testDebugUnitTest` — **9/9 通过**（含 `HaokeUpdateValidatorTest` RFC 8032 Ed25519 与线上签名包互操作验证、跨产品/证书/通道隔离校验、`LocaleContextWrapperTest`）。
 - **包体与签名验真**: `apksigner verify`（v2 签名通过，RSA-4096 证书 SHA-256 一致）、`aapt2 dump badging`（中英文标签、版本与自适应图标核验通过）、无敏感信息泄漏。
-- **物理真机实测**: 待连接物理 USB 安卓真机复测（当前构建主机未连接物理真机）。
+- **物理真机实测（Redmi K30 Pro / Android 12, 1080×2400 @ 440dpi, 60Hz）**: 正式签名版安装、冷启动 `375ms`、全页面与弹窗视觉交互、系统自适应图标遮罩与 Release 流畅度（`dumpsys gfxinfo`: `Janky frames 2.47%`、`P95 15ms`、零崩溃/零 ANR）全部通过，并修复实测发现的浅色设置页硬编码黑底、配置列表/顶栏白色图标不可见、扫描药丸按钮点击绑定与弹窗标题字重 4 项问题。
 
 ---
 
